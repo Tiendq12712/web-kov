@@ -5,7 +5,13 @@
 export const SLA_DAYS = 7;     // hạn xử lý
 export const WARN_DAYS = 2;    // còn tối đa 2 ngày là "sắp trễ"
 /** Ngày tạo được cộng thêm hạn (ngày): data tạo ngày đó có hạn SLA = 7 + số ngày cộng thêm. Mặc định như dưới; tab "Gia hạn SLA" trong Sheet cấu hình ghi đè (xem setSlaExtra). */
-const DEFAULT_EXTRA = { '2026-10-15': 3 };
+const extraDays = (month, n, days) => Object.fromEntries(days.map((d) => [`${month}-${String(d).padStart(2, '0')}`, n]));
+const DEFAULT_EXTRA = {
+  '2026-10-15': 3,
+  ...extraDays('2026-11', 3, [7, 8, 11, 12, 13]),
+  ...extraDays('2026-11', 5, [14, 15]),
+  ...extraDays('2026-11', 1, [17, 18, 19, 20, 21, 22, 23]),
+};
 export let SLA_EXTRA = { ...DEFAULT_EXTRA };
 
 /** Ngày dạng 2026-10-15, 15/10/2026 hoặc 15/10 (không ghi năm thì lấy năm hiện tại) -> 'YYYY-MM-DD'; không hiểu thì null. */
@@ -97,9 +103,16 @@ function dayRows(rows) {
   return [...byDay.values()].sort((a, b) => b.age - a.age);
 }
 
-/** Câu mô tả các ngày được gia hạn, ví dụ "Data tạo ngày 15/10 được cộng thêm 3 ngày (hạn 10 ngày)."; rỗng nếu không có. */
-export const extraNote = () => Object.entries(SLA_EXTRA).filter(([, n]) => n > 0).sort()
-  .map(([iso, n]) => `Data tạo ngày ${iso.slice(8)}/${iso.slice(5, 7)} được cộng thêm ${n} ngày (hạn ${SLA_DAYS + n} ngày).`).join(' ');
+/** Câu mô tả các ngày được gia hạn, gộp theo tháng và số ngày cộng thêm, ví dụ "Data tạo ngày 07–08, 11–13/11 được cộng thêm 3 ngày (hạn 10 ngày)."; rỗng nếu không có. */
+export function extraNote() {
+  const groups = new Map();
+  for (const [iso, n] of Object.entries(SLA_EXTRA).filter(([, n]) => n > 0).sort()) {
+    const key = `${iso.slice(0, 7)}|${n}`, g = groups.get(key) ?? groups.set(key, { month: iso.slice(5, 7), n, runs: [] }).get(key);
+    const day = Number(iso.slice(8, 10)), run = g.runs.at(-1);
+    if (run && day === run[1] + 1) run[1] = day; else g.runs.push([day, day]);
+  }
+  return [...groups.values()].map(({ month, n, runs }) => `Data tạo ngày ${runs.map(([x, y]) => (x === y ? pad(x) : `${pad(x)}–${pad(y)}`)).join(', ')}/${month} được cộng thêm ${n} ngày (hạn ${SLA_DAYS + n} ngày).`).join(' ');
+}
 
 /**
  * SLA tính thẳng từ data chi tiết (Data Txx): data chưa xong (không phải "Đã làm" hoặc "Hủy") của tháng, tuổi theo ngày lịch từ ngày tạo đến hôm nay,

@@ -2,7 +2,7 @@ import { html } from '../dom.js';
 import { num, pct, hm } from '../format.js';
 import { badge } from './components.js';
 import { chartCard, lineChart, donutChart, groupedColumns } from './charts.js';
-import { analyzeCalls, analyzeMonths, SHORT_OPTIONS, LONG_OPTIONS } from '../calls.js';
+import { analyzeCalls, analyzeMonths, analyzeRhythm, SHORT_OPTIONS, LONG_OPTIONS, RHYTHM_MIN_CALLS } from '../calls.js';
 
 const sec = (s) => {
   if (s == null) return '—';
@@ -18,8 +18,9 @@ export function connectCallsView(data, ui, wanted, names) {
   if (!data.calls.length) return html`<p class="notice">Sheet "Dữ liệu call" chưa có cuộc gọi nào.</p>`;
   const month = ui.month === 'all' ? 'all' : data.months.includes(ui.month) ? ui.month : data.months.includes(wanted) ? wanted : data.months.at(-1);
   const switcher = html`<div class="chips" role="group" aria-label="Kiểu xem">
-    ${[['month', 'Theo tháng'], ['trend', 'Qua các tháng']].map(([id, label]) => html`<button class="chip" type="button" data-cview="${id}" aria-pressed="${(ui.view ?? 'month') === id}">${label}</button>`)}</div>`;
-  const body = (ui.view ?? 'month') === 'trend' ? trendView(data, ui, names) : monthView(data, ui, month, names);
+    ${[['month', 'Theo tháng'], ['rhythm', 'Nhịp làm việc'], ['trend', 'Qua các tháng']].map(([id, label]) => html`<button class="chip" type="button" data-cview="${id}" aria-pressed="${(ui.view ?? 'month') === id}">${label}</button>`)}</div>`;
+  const view = ui.view ?? 'month';
+  const body = view === 'trend' ? trendView(data, ui, names) : view === 'rhythm' ? rhythmView(data, ui, month, names) : monthView(data, ui, month, names);
   const sources = (data.sources ?? []).map((x) => `${x.tab}: ${num(x.calls)} cuộc${x.calls ? ` (${x.months.map((m) => `T${Number(m.slice(5))}`).join(', ')})` : ' · không đọc được'}`).join(' · ');
   return html`<div class="toolbar"><h2 class="section-title">Chất lượng cuộc gọi kết nối</h2>${switcher}</div>${sources ? html`<p class="muted">Dữ liệu call đã đọc: ${sources}</p>` : ''}${body}`;
 }
@@ -72,6 +73,59 @@ function trendView(data, ui, names) {
     </div>
     ${matrix('Tỉ lệ kết nối theo nhân sự', 'rate', 'up', 'Càng cao càng tốt; mũi tên xanh là cải thiện so với tháng trước.')}
     ${matrix('Tỉ lệ cuộc kết nối ngắn theo nhân sự', 'shortShare', 'down', 'Càng thấp càng tốt; mũi tên xanh là giảm so với tháng trước.')}`;
+}
+
+const clock = (s) => (s == null ? '—' : `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`);
+const hours = (s) => (s == null ? '—' : `${(s / 3600).toFixed(1).replace('.', ',')} giờ`);
+const minutes = (s) => (s == null ? '—' : `${Math.round(s / 60)} phút`);
+
+/** Nhịp làm việc từ giờ của từng cuộc gọi: gọi từ mấy giờ đến mấy giờ, thời gian trống, kết nối mỗi giờ. */
+function rhythmView(data, ui, month, names) {
+  const all = month === 'all';
+  const a = analyzeRhythm(data.calls, { month: all ? null : month });
+  const nameOf = (r) => names.get(r.code) ?? r.name;
+  if (!a.team) return html`<p class="notice">${monthLabel(month)} chưa có ngày nào đủ ${RHYTHM_MIN_CALLS} cuộc gọi trở lên để tính nhịp làm việc.</p>`;
+  const { team, rows } = a;
+  const person = rows.some((r) => r.code === ui.rhythmPerson) ? ui.rhythmPerson : 'all';
+  const lo = Math.floor(Math.min(...rows.map((r) => r.first)) / 3600), hi = Math.ceil(Math.max(...rows.map((r) => r.last)) / 3600), axis = Math.max(hi - lo, 1);
+  const place = (s) => `${(((s / 3600 - lo) / axis) * 100).toFixed(1)}%`;
+  const worse = (bad) => (bad ? 'talk-bad' : '');
+  const dayRows = person === 'all' ? [] : a.days.filter((d) => d.code === person);
+  const dayLabel = (d) => `${d.day}/${Number(d.ym.slice(5))}`;
+  return html`
+    <p class="muted">${monthLabel(month)}: tính từ giờ của từng cuộc gọi. Chỉ tính ngày có từ ${RHYTHM_MIN_CALLS} cuộc gọi trở lên (ngày ít hơn là nghỉ phép, nửa ngày hoặc họp). "Thời gian trống" là các quãng từ 10 phút không có cuộc gọi, đã trừ giờ nghỉ trưa 11:30–13:30.</p>
+    <div class="filters" aria-label="Tháng và nhân sự">
+      <label class="filter"><span>Tháng</span><select id="connect-month" class="select"><option value="all" ${all ? 'selected' : ''}>Tất cả (${mlabel(data.months[0])} → ${mlabel(data.months.at(-1))})</option>${data.months.slice().reverse().map((m) => html`<option value="${m}" ${m === month ? 'selected' : ''}>Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}</option>`)}</select></label>
+      <label class="filter"><span>Xem từng ngày của</span><select id="connect-rperson" class="select"><option value="all">Không chọn</option>${[...rows].sort((x, y) => nameOf(x).localeCompare(nameOf(y), 'vi')).map((r) => html`<option value="${r.code}" ${r.code === person ? 'selected' : ''}>${nameOf(r)} (${r.code})</option>`)}</select></label>
+    </div>
+    <div class="grid">
+      ${stat('Gọi đầu → gọi cuối (TB)', `${clock(team.first)} → ${clock(team.last)}`, `${hours(team.span)} hoạt động mỗi ngày`)}
+      ${stat('Cuộc gọi mỗi ngày', num(team.calls), `${num(team.success)} kết nối · ${team.days} ngày-người được tính`)}
+      ${stat('Kết nối mỗi giờ', (team.perHour ?? 0).toFixed(1).replace('.', ','), 'Trên số giờ từ cuộc đầu đến cuộc cuối')}
+      ${stat('Đổ chuông + đàm thoại', pct(team.busyShare ?? 0, 0), 'Tỉ lệ trong số giờ hoạt động')}
+      ${stat('Thời gian trống ngoài trưa', minutes(team.idle), `Nghỉ dài nhất TB ${minutes(team.longest)} (gồm cả nghỉ trưa)`)}
+    </div>
+    <section class="card"><h3 class="card__title">Nhận định</h3><ul class="advice">${a.advice.map((x) => html`<li class="advice--${x.tone}">${x.text}</li>`)}</ul></section>
+    ${chartCard('Khung giờ gọi trung bình của từng người', html`<div class="hist">${[...rows].sort((x, y) => x.first - y.first || x.last - y.last).map((r) => html`<div class="hist__row"><span title="${nameOf(r)}">${nameOf(r).split(' ').slice(-2).join(' ')}</span>
+        <div class="bar"><div class="bar__fill" style="left:${place(r.first)};width:calc(${place(r.last)} - ${place(r.first)})"></div></div><span class="num">${clock(r.first)} → ${clock(r.last)}</span></div>`)}
+      <div class="hist__row"><span class="muted">Trục</span><div class="muted" style="display:flex;justify-content:space-between"><small>${lo}h</small><small>${Math.round((lo + hi) / 2)}h</small><small>${hi}h</small></div><span></span></div></div>`, 'Mỗi thanh chạy từ giờ gọi đầu tiên đến giờ gọi cuối cùng (trung bình các ngày).')}
+    <div class="toolbar"><h2 class="section-title">Theo nhân sự</h2><p class="muted">Xếp theo số cuộc kết nối mỗi giờ (cao → thấp). Ô đỏ là kém hơn team: kết nối/giờ thấp hơn 20%, bắt đầu muộn hoặc kết thúc sớm từ 30 phút, thời gian trống nhiều hơn từ 30 phút. Bấm tiêu đề cột để sắp xếp.</p></div>
+    <div class="table-wrap"><table class="connect-table sortable">
+      <thead><tr><th scope="col" class="sticky-col">Nhân sự</th><th scope="col" class="right">Ngày tính</th><th scope="col" class="right">Call/ngày</th><th scope="col" class="right">Gọi đầu</th><th scope="col" class="right">Gọi cuối</th>
+        <th scope="col" class="right">Giờ hoạt động</th><th scope="col" class="right">Đổ chuông + nói</th><th scope="col" class="right">Kết nối/giờ</th><th scope="col" class="right">Trống ngoài trưa</th><th scope="col" class="right">Nghỉ dài nhất</th><th scope="col" class="right">Lần nghỉ &gt; 30p</th></tr></thead>
+      <tbody>${rows.map((r) => html`<tr class="static"><td class="sticky-col"><span class="person"><strong>${nameOf(r)}</strong><small>${r.code}${r.skipped ? ` · bỏ ${r.skipped} ngày ít call` : ''}</small></span></td>
+        <td class="right num">${r.days}</td><td class="right num">${num(r.calls)}</td><td class="right num ${worse(r.flags?.late)}">${clock(r.first)}</td><td class="right num ${worse(r.flags?.early)}">${clock(r.last)}</td>
+        <td class="right num">${hours(r.span)}</td><td class="right num">${pct(r.busyShare ?? 0, 0)}</td><td class="right num strong ${worse(r.flags?.slow)} ${r.flags?.fast ? 'talk-ok' : ''}">${(r.perHour ?? 0).toFixed(1).replace('.', ',')}</td>
+        <td class="right num ${worse(r.flags?.idle)}">${minutes(r.idle)}</td><td class="right num">${minutes(r.longest)}</td><td class="right num">${(r.breaks ?? 0).toFixed(1).replace('.', ',')}</td></tr>`)}</tbody>
+      <tfoot><tr><td class="sticky-col">Toàn team</td><td class="right num">${team.days}</td><td class="right num">${num(team.calls)}</td><td class="right num">${clock(team.first)}</td><td class="right num">${clock(team.last)}</td><td class="right num">${hours(team.span)}</td><td class="right num">${pct(team.busyShare ?? 0, 0)}</td><td class="right num">${(team.perHour ?? 0).toFixed(1).replace('.', ',')}</td><td class="right num">${minutes(team.idle)}</td><td class="right num">${minutes(team.longest)}</td><td class="right num">${(team.breaks ?? 0).toFixed(1).replace('.', ',')}</td></tr></tfoot>
+    </table></div>
+    ${dayRows.length ? html`
+    <div class="toolbar"><h2 class="section-title">Từng ngày: ${nameOf(rows.find((r) => r.code === person))}</h2><p class="muted">Ngày mờ có ít hơn ${RHYTHM_MIN_CALLS} cuộc gọi nên không tính vào trung bình.</p></div>
+    <div class="table-wrap"><table class="connect-table sortable">
+      <thead><tr><th scope="col" class="sticky-col">Ngày</th><th scope="col" class="right">Call</th><th scope="col" class="right">Kết nối</th><th scope="col" class="right">Gọi đầu</th><th scope="col" class="right">Gọi cuối</th><th scope="col" class="right">Giờ hoạt động</th><th scope="col" class="right">Đổ chuông + nói</th><th scope="col" class="right">Trống ngoài trưa</th><th scope="col" class="right">Nghỉ dài nhất</th></tr></thead>
+      <tbody>${dayRows.map((d) => html`<tr class="static ${d.full ? '' : 'muted'}"><td class="sticky-col"><strong>${dayLabel(d)}</strong></td><td class="right num">${num(d.calls)}</td><td class="right num">${num(d.success)}</td><td class="right num">${clock(d.first)}</td><td class="right num">${clock(d.last)}</td>
+        <td class="right num">${hours(d.span)}</td><td class="right num">${d.span ? pct(d.busy / d.span, 0) : '—'}</td><td class="right num">${minutes(d.idle)}</td><td class="right num">${minutes(d.longest)}</td></tr>`)}</tbody>
+    </table></div>` : ''}`;
 }
 
 function monthView(data, ui, month, names) {

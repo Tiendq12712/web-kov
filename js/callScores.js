@@ -18,6 +18,9 @@ const isoOf = (ts) => (ts == null ? '' : new Date(ts).toISOString().slice(0, 10)
 export function parseItems(cell) {
   const text = String(cell ?? '').trim();
   if (!text) return [];
+  // Kiểu ghi "-1%: Tên lỗi" (mức trừ đứng trước, mỗi lỗi một dòng)
+  const lead = [...text.matchAll(/(?:^|\n)\s*([+-])\s*(\d+(?:[.,]\d+)?)\s*%\s*[:：]\s*([^\n]+)/g)].map((m) => ({ text: m[3].trim(), pct: Number(`${m[1]}${m[2].replace(',', '.')}`) }));
+  if (lead.length) return lead;
   const found = [...text.matchAll(/([^,;\n]+?)\s*\(\s*([+-]?\d+(?:[.,]\d+)?)\s*%\s*\)/g)].map((m) => ({ text: m[1].trim(), pct: Number(m[2].replace(',', '.')) }));
   return found.length ? found : [{ text, pct: null }];
 }
@@ -74,8 +77,9 @@ export function analyzeCallScores(rows, { month = 'all', code = null } = {}) {
   const byPerson = [...people.values()].map((p) => ({ ...p, errRate: ratio(p.withErr, p.calls), avgPenalty: ratio(p.penalty, p.calls), avgScore: ratio(p.scoreSum, p.scored) })).sort((a, b) => (b.avgPenalty ?? 0) - (a.avgPenalty ?? 0) || b.calls - a.calls);
   const items = new Map(), cats = new Map();
   for (const r of scoped) for (const e of r.errors) {
-    const k = `${e.cat}|${e.text}`, it = items.get(k) ?? items.set(k, { cat: e.cat, text: e.text, pct: e.pct, count: 0, penalty: 0 }).get(k);
+    const k = `${e.cat}|${e.text}`, it = items.get(k) ?? items.set(k, { cat: e.cat, text: e.text, pct: e.pct, count: 0, penalty: 0, who: new Map() }).get(k);
     it.count += 1; it.penalty += Math.abs(e.pct);
+    const w = it.who.get(r.code || r.name) ?? it.who.set(r.code || r.name, { code: r.code, name: r.name, n: 0 }).get(r.code || r.name); w.n += 1;
     const c = cats.get(e.cat) ?? cats.set(e.cat, { cat: e.cat, count: 0, penalty: 0, calls: new Set() }).get(e.cat);
     c.count += 1; c.penalty += Math.abs(e.pct); c.calls.add(r);
   }
@@ -88,7 +92,7 @@ export function analyzeCallScores(rows, { month = 'all', code = null } = {}) {
     penalty: sum(scoped.map((r) => r.penalty)), avgPenalty: ratio(sum(scoped.map((r) => r.penalty)), scoped.length), bonusCalls: scoped.filter((r) => r.bonus.length).length,
     quality: Object.fromEntries(Object.keys(QUALITY).map((k) => [k, scoped.filter((r) => r.quality.level === k).length])),
     people: byPerson, cats: [...cats.values()].map((c) => ({ cat: c.cat, count: c.count, penalty: c.penalty, calls: c.calls.size })).sort((a, b) => b.count - a.count),
-    items: [...items.values()].sort((a, b) => b.count - a.count || b.penalty - a.penalty), byMonth,
+    items: [...items.values()].map((i) => ({ ...i, rate: ratio(i.count, scoped.length), who: [...i.who.values()].sort((x, y) => y.n - x.n) })).sort((a, b) => b.count - a.count || b.penalty - a.penalty), byMonth,
     list: [...scoped].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)), months: [...new Set(rows.map((r) => r.month).filter(Boolean))].sort(),
   };
 }

@@ -20,12 +20,13 @@ const median = (sorted) => (sorted.length ? (sorted.length % 2 ? sorted[(sorted.
 function timeParts(v) {
   if (typeof v === 'number') {
     const d = new Date(Math.round((v - 25569) * 86400) * 1000);   // 25569 = số ngày từ 30/12/1899 đến 1/1/1970
-    return { ym: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, day: d.getUTCDate(), hour: d.getUTCHours() };
+    return { ym: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, day: d.getUTCDate(), hour: d.getUTCHours(), sod: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds() };
   }
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})/.exec(String(v ?? '').trim());
-  if (m) return { ym: `${m[1]}-${m[2]}`, day: Number(m[3]), hour: Number(m[4]) };
-  const n = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[ ,]+(\d{1,2})/.exec(String(v ?? '').trim());   // 15/10/2026 21:56
-  return n ? { ym: `${n[3]}-${n[2].padStart(2, '0')}`, day: Number(n[1]), hour: Number(n[4]) } : { ym: '', day: 0, hour: NaN };
+  const sodOf = (h, mi, s) => Number(h) * 3600 + Number(mi ?? 0) * 60 + Number(s ?? 0);   // giây tính từ 0h trong ngày
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})(?::(\d{2}))?(?::(\d{2}))?/.exec(String(v ?? '').trim());
+  if (m) return { ym: `${m[1]}-${m[2]}`, day: Number(m[3]), hour: Number(m[4]), sod: sodOf(m[4], m[5], m[6]) };
+  const n = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[ ,]+(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?/.exec(String(v ?? '').trim());   // 15/10/2026 21:56
+  return n ? { ym: `${n[3]}-${n[2].padStart(2, '0')}`, day: Number(n[1]), hour: Number(n[4]), sod: sodOf(n[4], n[5], n[6]) } : { ym: '', day: 0, hour: NaN, sod: NaN };
 }
 
 /** Đọc các dòng của Sheet thành danh sách cuộc gọi gọn (không giữ số điện thoại, link ghi âm). */
@@ -55,7 +56,7 @@ function parseTab(rows) {
     const talk = seconds(r[col.talk]), status = String(r[col.status] ?? '').trim();
     const hour = tp.hour;
     calls.push({
-      code, name: who.split(',')[0].trim(), ym: tp.ym, day: Number(r[col.day]) || tp.day || 0,
+      code, name: who.split(',')[0].trim(), ym: tp.ym, day: Number(r[col.day]) || tp.day || 0, t: tp.sod,
       talk, ring: seconds(r[col.ring]), status, slot: String(r[col.slot] ?? '').trim() || (Number.isFinite(hour) ? `${hour}-${hour + 1}h` : ''),
       sip: String(r[col.sip] ?? '').trim(), ok: col.ok >= 0 ? Number(r[col.ok]) === 1 : status === 'Answered' && talk > 0,
       ender: ender.includes('customer') ? 'customer' : ender.includes('agent') ? 'agent' : ender.includes('system') ? 'system' : '',
@@ -166,6 +167,80 @@ function adviceFor(q, shortSec) {
   if (q.unreachableShare >= 0.1) out.push({ tone: 'info', text: `${pc(q.unreachableShare)} tổng cuộc gọi không liên lạc được hoặc không nghe máy (SIP 480/408): nên gọi lại ở khung giờ khác thay vì bỏ data.` });
   const top = q.failures[0];
   if (top) out.push({ tone: 'info', text: `Lý do không kết nối nhiều nhất: ${top.label} (${pc(top.share)} số cuộc không thành công).` });
+  return out;
+}
+
+/* ---------- Nhịp làm việc: giờ gọi đầu/cuối, thời gian trống, kết nối mỗi giờ ---------- */
+export const RHYTHM_MIN_CALLS = 20;                    // ngày có ít cuộc gọi hơn mức này (nghỉ phép, nửa ngày, họp…) không tính vào trung bình
+export const RHYTHM_GAP = 600;                         // quãng không có cuộc gọi nào từ 10 phút mới tính là "trống"
+export const RHYTHM_BREAK = 1800;                      // quãng từ 30 phút là một lần nghỉ
+const LUNCH = [11.5 * 3600, 13.5 * 3600];              // giờ nghỉ trưa được trừ khỏi thời gian trống
+const overlapSec = (a, b, [c, d]) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+const mean = (list) => (list.length ? sum(list) / list.length : null);
+
+/** Gộp các ngày đủ cuộc gọi của một nhân sự (hoặc cả team) thành số liệu trung bình mỗi ngày. */
+function rhythmAgg(days) {
+  if (!days.length) return null;
+  const span = sum(days.map((d) => d.span)), busy = sum(days.map((d) => d.busy)), success = sum(days.map((d) => d.success));
+  return {
+    days: days.length, calls: mean(days.map((d) => d.calls)), success: mean(days.map((d) => d.success)), first: mean(days.map((d) => d.first)), last: mean(days.map((d) => d.last)),
+    span: span / days.length, busyShare: span ? busy / span : null, perHour: span ? success / (span / 3600) : null,
+    idle: mean(days.map((d) => d.idle)), longest: mean(days.map((d) => d.longest)), breaks: mean(days.map((d) => d.breaks)),
+  };
+}
+
+export function analyzeRhythm(all, { month = null } = {}) {
+  const list = (month ? all.filter((c) => c.ym === month) : all).filter((c) => Number.isFinite(c.t) && c.day);
+  const groups = new Map();
+  for (const c of list) { const k = `${c.code}|${c.ym}|${c.day}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(c); }
+  const days = [];
+  for (const g of groups.values()) {
+    g.sort((a, b) => a.t - b.t);
+    const lastCall = g.at(-1), endAt = lastCall.t + lastCall.ring + lastCall.talk;
+    let longest = 0, idle = 0, breaks = 0;
+    for (let i = 1; i < g.length; i++) {
+      const from = g[i - 1].t + g[i - 1].ring + g[i - 1].talk, to = g[i].t, gap = to - from;
+      if (gap <= 0) continue;
+      longest = Math.max(longest, gap);
+      if (gap >= RHYTHM_BREAK) breaks += 1;
+      if (gap >= RHYTHM_GAP) idle += gap - overlapSec(from, to, LUNCH);
+    }
+    days.push({
+      code: g[0].code, name: g[0].name, ym: g[0].ym, day: g[0].day, calls: g.length, success: g.filter((c) => c.ok).length,
+      first: g[0].t, last: lastCall.t, span: Math.max(endAt - g[0].t, 0), busy: sum(g.map((c) => c.ring + c.talk)), longest, idle, breaks, full: g.length >= RHYTHM_MIN_CALLS,
+    });
+  }
+  days.sort((a, b) => a.ym.localeCompare(b.ym) || a.day - b.day);
+  const full = days.filter((d) => d.full), team = rhythmAgg(full);
+  const byPerson = new Map();
+  for (const d of days) (byPerson.get(d.code) ?? byPerson.set(d.code, []).get(d.code)).push(d);
+  const rows = [...byPerson.values()].map((ds) => {
+    const a = rhythmAgg(ds.filter((d) => d.full));
+    return a && { code: ds[0].code, name: ds[0].name, skipped: ds.length - a.days, ...a };
+  }).filter(Boolean);
+  if (team) rows.forEach((r) => {
+    r.flags = {
+      slow: r.perHour != null && team.perHour ? r.perHour < team.perHour * 0.8 : false, fast: r.perHour != null && team.perHour ? r.perHour >= team.perHour * 1.2 : false,
+      late: r.first >= team.first + 1800, early: r.last <= team.last - 1800, idle: r.idle >= team.idle + 1800,
+    };
+  });
+  rows.sort((a, b) => (b.perHour ?? 0) - (a.perHour ?? 0));
+  return { team, rows, days, advice: rhythmAdvice(team, rows) };
+}
+
+const clock = (s) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
+function rhythmAdvice(team, rows) {
+  if (!team) return [];
+  const out = [], pc = (v) => `${Math.round(v * 100)}%`, names = (list) => list.map((r) => r.name).join(', ');
+  out.push({ tone: 'info', text: `Trung bình mỗi ngày làm việc: gọi từ ${clock(team.first)} đến ${clock(team.last)} (${(team.span / 3600).toFixed(1).replace('.', ',')} giờ), ${Math.round(team.calls)} cuộc, ${(team.perHour ?? 0).toFixed(1).replace('.', ',')} cuộc kết nối mỗi giờ; đổ chuông và đàm thoại chiếm ${pc(team.busyShare ?? 0)} thời gian.` });
+  const slow = rows.filter((r) => r.flags?.slow && r.days >= 5);
+  if (slow.length) out.push({ tone: 'warn', text: `Kết nối mỗi giờ thấp hơn team trên 20%: ${names(slow.slice(-5).reverse())}. Xem thêm tỉ lệ kết nối và khung giờ gọi của họ trước khi kết luận.` });
+  const late = rows.filter((r) => r.flags?.late && r.days >= 5), early = rows.filter((r) => r.flags?.early && r.days >= 5);
+  if (late.length) out.push({ tone: 'info', text: `Bắt đầu gọi muộn hơn team từ 30 phút: ${names(late)}.` });
+  if (early.length) out.push({ tone: 'info', text: `Gọi cuộc cuối sớm hơn team từ 30 phút: ${names(early)}.` });
+  const idle = rows.filter((r) => r.flags?.idle && r.days >= 5);
+  if (idle.length) out.push({ tone: 'warn', text: `Thời gian trống ngoài giờ trưa nhiều hơn team từ 30 phút mỗi ngày: ${names(idle)}.` });
+  out.push({ tone: 'info', text: 'Lưu ý: dữ liệu call chỉ có giờ gọi, không có thời gian ghi chú, nhắn Zalo hay thao tác CRM, nên “thời gian trống” chưa chắc là nghỉ. Dùng để hỏi thăm và hỗ trợ, không dùng một mình để đánh giá.' });
   return out;
 }
 

@@ -27,7 +27,7 @@ export const state = {
   cinfo: { data: null, loading: false, error: '', f: { ...DEFAULT_FILTERS }, evals: new Map(), evalsLoaded: false, evalsLoading: false, evalNotice: '' },   // báo cáo Customer Info (PBI) + bộ lọc
   trend: { data: null, loading: false, error: '', metric: 'kpi', who: 'all', range: 'all' },   // xu hướng theo ngày (lịch sử đồng bộ)
   compare: { a: null, b: null, key: '', data: null, loading: false, error: '' },   // so sánh hai tháng (quản lý)
-  connect: { region: 'all', shortSec: 30, longSec: 180, view: 'month' },   // phân tích chất lượng call kết nối (dùng chung dữ liệu năng suất)
+  connect: { region: 'all', shortSec: 30, longSec: 180, view: 'month', rhythmPerson: 'all' },   // phân tích chất lượng call kết nối (dùng chung dữ liệu năng suất)
   calls: { data: null, loading: false, error: '' },
   segmentM: { data: null, loading: false, error: '' },   // chi tiết data của riêng tháng đang xem (SLA, Kiểm soát, Công việc)
   segment: { data: null, loading: false, error: '', key: '', month: 'all' },

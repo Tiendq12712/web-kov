@@ -12,6 +12,10 @@ const preamble = (fixtures, email) => `
 (() => {
   const FX = ${JSON.stringify(fixtures)};
   window.__errors = [];
+  // Không cho bài kiểm tra / trang xem thử tải file thật về máy: chỉ ghi lại tên file.
+  window.__downloads = [];
+  const realClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (this.download) window.__downloads.push(this.download); else realClick.call(this); };
   window.addEventListener('error', (e) => window.__errors.push('error: ' + (e.message || e.error)));
   window.addEventListener('unhandledrejection', (e) => window.__errors.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

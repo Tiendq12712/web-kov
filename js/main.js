@@ -556,6 +556,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'seg-source') { state.segment.key = e.target.value; return renderView(); }
   if (e.target.id === 'seg-month') { shareMonth(e.target.value); return renderView(); }
   if (e.target.id === 'connect-month') { state.connect.month = e.target.value; return renderView(); }
+  if (e.target.id === 'connect-rperson') { state.connect.rhythmPerson = e.target.value; return renderView(); }
   if (e.target.id === 'connect-short' || e.target.id === 'connect-long') { state.connect[e.target.id === 'connect-short' ? 'shortSec' : 'longSec'] = Number(e.target.value); return renderView(); }
   if (e.target.id === 'hr-region') { state.hr.region = e.target.value; return renderView(); }
   if (e.target.id === 'compare-a' || e.target.id === 'compare-b') { state.compare[e.target.id === 'compare-a' ? 'a' : 'b'] = e.target.value; return renderView(); }

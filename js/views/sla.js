@@ -101,7 +101,7 @@ export function slaView(sla, { manager, code }) {
     return html`
       <div class="toolbar"><h2 class="section-title">SLA data còn tồn (chưa làm + đang làm)</h2>${asOfNote}</div>
       ${explain}${cards(sla.totals)}
-      <section class="card"><h3 class="card__title">Tuổi của data còn tồn</h3>${ageBars(sla.buckets)}</section>
+      <section class="card"><h3 class="card__title">Tuổi của data còn tồn</h3>${ageBars(sla.buckets)}<p class="muted">Biểu đồ chia theo tuổi data, chưa tính ngày được gia hạn; số trễ và sắp trễ ở các thẻ trên đã tính gia hạn.</p></section>
       ${managerTable(sla)}
       ${dayDetail(sla)}`;
   }
