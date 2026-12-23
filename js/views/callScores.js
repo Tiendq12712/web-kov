@@ -1,6 +1,6 @@
 import { html } from '../dom.js';
 import { num, pct } from '../format.js';
-import { analyzeCallScores, noteBlocks, QUALITY } from '../callScores.js';
+import { analyzeCallScores, analyzeProblems, noteBlocks, QUALITY } from '../callScores.js';
 import { maskPhone as maskInText } from '../control.js';   // che số điện thoại khách ghi trong nhận xét
 
 const maskPhone = (t) => (t.length > 5 ? `${t.slice(0, 2)}••••${t.slice(-3)}` : t);   // số khách chỉ hiện dạng che bớt
@@ -34,6 +34,7 @@ export function callScoreView(data, ui, { manager, code, names }) {
   const month = all.months.includes(ui.month) ? ui.month : 'all';
   const person = manager && ui.person !== 'all' && all.people.some((p) => p.code === ui.person) ? ui.person : 'all';
   const a = analyzeCallScores(data.rows, { month, code: mine ?? (person === 'all' ? null : person) });
+  const problems = analyzeProblems(a.list);
   const maxCat = Math.max(...a.cats.map((c) => c.count), 1), maxItem = Math.max(...a.items.map((i) => i.count), 1);
   // Bộ lọc và sắp xếp của phần chi tiết call
   const q = ['all', ...Object.keys(QUALITY)].includes(ui.q) ? ui.q : 'all', stars_ = ['all', '0', '1', '2', '3', '4', '5'].includes(ui.stars) ? ui.stars : 'all';
@@ -87,6 +88,12 @@ export function callScoreView(data, ui, { manager, code, names }) {
       <thead><tr><th scope="col" class="right">#</th><th scope="col" class="sticky-col">Lỗi</th><th scope="col">Giai đoạn</th><th scope="col" class="right">Mức trừ</th><th scope="col" class="right">Số lần</th><th scope="col" class="right">% call đã chấm</th><th scope="col" class="right">Tổng điểm trừ</th>${manager && person === 'all' ? html`<th scope="col">Ai hay mắc</th>` : ''}<th scope="col"></th></tr></thead>
       <tbody>${a.items.slice(0, 30).map((i, n) => html`<tr class="static"><td class="right num muted">${n + 1}</td><td class="sticky-col"><strong>${i.text}</strong></td><td class="muted">${i.cat}</td><td class="right">${i.pct ? `${i.pct}%` : '—'}</td><td class="right num strong">${num(i.count)}</td><td class="right num">${p1(i.rate)}</td><td class="right num">${pts(i.penalty)}</td>${manager && person === 'all' ? html`<td>${i.who.slice(0, 3).map((w) => `${names.get(w.code) ?? w.name} ×${w.n}`).join(', ')}${i.who.length > 3 ? html` <span class="muted">+${i.who.length - 3} người</span>` : ''}</td>` : ''}<td>${bar(i.count, maxItem, 'warn')}</td></tr>`)}</tbody>
     </table></div>` : html`<p class="notice notice--good">Chưa có lỗi nào được ghi nhận trong kỳ này. 🎉</p>`}
+    ${problems.length ? html`
+    <div class="toolbar"><h2 class="section-title">Vấn đề hay gặp và hướng xử lý</h2><p class="muted">Gom từ nhận xét, góp ý và lỗi bị trừ điểm của người chấm trong kỳ đang xem. Mỗi call tính một lần cho mỗi nhóm; nhóm được nhận ra bằng từ khóa nên số liệu là gần đúng, cần đọc lại call khi xử lý.</p></div>
+    <div class="table-wrap"><table class="connect-table">
+      <thead><tr><th scope="col" class="right">#</th><th scope="col" class="sticky-col">Vấn đề</th><th scope="col" class="right">Số call</th><th scope="col" class="right">% call đã chấm</th>${manager && person === 'all' ? html`<th scope="col">Ai hay gặp</th>` : ''}<th scope="col">Hướng xử lý gợi ý</th></tr></thead>
+      <tbody>${problems.map((p, n) => html`<tr class="static"><td class="right num muted">${n + 1}</td><td class="sticky-col"><strong>${p.label}</strong>${p.examples.length ? html`<br><small class="muted">VD: ${p.examples[0].text ? maskInText(p.examples[0].text) : ''}</small>` : ''}</td><td class="right num strong">${num(p.count)}</td><td class="right num">${p1(p.share)}</td>${manager && person === 'all' ? html`<td>${p.people.slice(0, 3).map((w) => `${names.get(w.code) ?? w.name} ×${w.n}`).join(', ')}${p.people.length > 3 ? html` <span class="muted">+${p.people.length - 3} người</span>` : ''}</td>` : ''}<td>${p.advice}</td></tr>`)}</tbody>
+    </table></div>` : ''}
     <div class="toolbar"><h2 class="section-title">Chi tiết call đã chấm</h2><p class="muted">Mỗi call được xếp loại: <strong>Cần chấn chỉnh ngay</strong> (điểm đánh giá 1–2, bị trừ từ 5% hoặc nhận xét nêu lỗi nghiêm trọng), <strong>Chưa tốt</strong> (điểm 3, có lỗi bị trừ hoặc có điểm cần cải thiện), <strong>Tốt</strong> (điểm từ 4 hoặc không lỗi).</p></div>
     <div class="cs-chips" role="group" aria-label="Lọc theo chất lượng call">${chip('all', 'Tất cả', a.total)}${['urgent', 'weak', 'good', 'none'].map((k) => chip(k, QUALITY[k].label, a.quality[k]))}</div>
     <div class="filters" aria-label="Lọc chi tiết call">

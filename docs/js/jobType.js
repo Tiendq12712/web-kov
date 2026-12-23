@@ -19,7 +19,7 @@ export function metrics(rows) {
   const conn = by('Kết nối thành công');
   return {
     n: rows.length, done: done.length, doing: rows.filter((r) => r.status === 'Đang làm').length, todo: rows.filter((r) => r.status === 'Chưa làm').length, cancel: rows.filter((r) => r.status === 'Hủy').length,
-    contacted: contacted.length, conn, noAnswer: by('Không nghe máy'), offline: by('Thuê bao'), later: by('Hẹn liên hệ sau'), wrong: by('Sai số'),
+    contacted: contacted.length, conn, noAnswer: by('Không nghe máy'), offline: by('Thuê bao'), later: by('Hẹn liên hệ sau'), wrong: by('Sai số'), blocked: by('Số chặn quảng cáo/tổng đài'),
     connRate: ratio(conn, contacted.length), noAnswerRate: ratio(by('Không nghe máy'), contacted.length),
     impact: done.filter((r) => r.impact).length, impactRate: ratio(done.filter((r) => r.impact).length, done.length),
     connNoImpact: contacted.filter((r) => r.contact === 'Kết nối thành công' && !r.impact).length,

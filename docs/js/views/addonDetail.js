@@ -6,7 +6,7 @@ import { FULL } from '../addonScore.js';
 const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const stat = (title, value, sub, tone = '') => html`<div class="card sla-stat ${tone ? `sla-stat--${tone}` : ''}"><h3 class="card__title">${title}</h3><p class="big num">${value}</p><p class="muted">${sub}</p></div>`;
 const lostCell = (n) => (n ? html`<span class="addon-lost">−${num(n)}</span>` : html`<span class="muted">0</span>`);
-const SHORT = { 'Kích hoạt payment thành công': 'Payment', 'Giới thiệu Kship': 'Kship', 'Giới thiệu Lending': 'Lending', 'Giới thiệu nâng gói': 'Nâng gói', 'Mua phần cứng': 'Phần cứng', 'Giới thiệu Thêm kho/thêm chi nhánh': 'Kho/CN', 'Giới thiệu Hotellink': 'Hotellink', 'Hướng dẫn KH HDDT/CKS thành công': 'HDDT/CKS', 'Chuyển lead ký mới': 'Lead ký mới', 'Chuyển lead tái ký': 'Lead tái ký' };
+export const SHORT = { 'Kích hoạt payment thành công': 'Payment', 'Giới thiệu Kship': 'Kship', 'Giới thiệu Lending': 'Lending', 'Giới thiệu nâng gói': 'Nâng gói', 'Mua phần cứng': 'Phần cứng', 'Giới thiệu Thêm kho/thêm chi nhánh': 'Kho/CN', 'Giới thiệu Hotellink': 'Hotellink', 'Hướng dẫn KH HDDT/CKS thành công': 'HDDT/CKS', 'Chuyển lead ký mới': 'Lead ký mới', 'Chuyển lead tái ký': 'Lead tái ký' };
 
 const reasonOf = (a) => {
   if (a.missing) return 'Không có trong báo cáo PBI (thiếu retailer) → trừ đủ';
@@ -68,3 +68,4 @@ export function addonDetailView(data, ui, { manager, code, names, month, members
         : html`<tr class="static"><td colspan="6" class="muted">Không có add-on nào khớp bộ lọc.</td></tr>`}</tbody>
     </table></div>`;
 }
+

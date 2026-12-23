@@ -1,6 +1,7 @@
 import { summarize, combineTeams } from './metrics.js';
 import { computeSla } from './sla.js';
 import { monthLabel } from './format.js';
+import { analyzeMonths } from './calls.js';
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
 const finite = (list) => list.filter((v) => typeof v === 'number' && Number.isFinite(v));
@@ -48,7 +49,31 @@ export const ROWS = [
   { group: 'SLA', label: 'Data sắp trễ SLA', kind: 'num', good: false, get: (s) => s.sla?.soon },
   { group: 'SLA', label: 'Tổng data được chia', kind: 'num', good: null, get: (s) => s.sla?.base },
   { group: 'SLA', label: 'Tỉ lệ trễ trên tổng chia', kind: 'pct', good: false, get: (s) => s.sla?.lateRate },
+  { group: 'Add-on', label: 'Tổng add-on', kind: 'num', good: true, get: (s) => s.addon?.acts },
+  { group: 'Add-on', label: 'Add-on bình quân / người', kind: 'num', good: true, get: (s) => (s.addon?.staff ? s.addon.acts / s.addon.staff : null) },
+  { group: 'Add-on', label: 'Tỉ lệ điểm đạt (Payment, Kship, HDDT)', kind: 'pct', good: true, get: (s) => s.addon?.scoredRate },
+  { group: 'Add-on', label: 'Điểm add-on bị trừ', kind: 'num', good: false, get: (s) => s.addon?.lost },
+  { group: 'Add-on', label: 'Add-on trong KPI: % chỉ tiêu', kind: 'pct', good: true, get: (s) => s.addon?.kpiRate },
+  { group: 'Cuộc gọi', label: 'Tổng cuộc gọi', kind: 'num', good: null, get: (s) => s.calls?.calls },
+  { group: 'Cuộc gọi', label: 'Cuộc gọi kết nối thành công', kind: 'num', good: true, get: (s) => s.calls?.success },
+  { group: 'Cuộc gọi', label: 'Tỉ lệ kết nối (dữ liệu call)', kind: 'pct', good: true, get: (s) => s.calls?.rate },
+  { group: 'Cuộc gọi', label: 'Cuộc gọi / người / ngày', kind: 'num', good: true, get: (s) => s.calls?.perDay },
+  { group: 'Cuộc gọi', label: 'Kết nối / người / ngày', kind: 'num', good: true, get: (s) => s.calls?.okPerDay },
+  { group: 'Cuộc gọi', label: 'Đàm thoại TB / cuộc kết nối', kind: 'sec', good: true, get: (s) => s.calls?.avg },
+  { group: 'Cuộc gọi', label: 'Tỉ lệ cuộc kết nối dưới 30 giây', kind: 'pct', good: false, get: (s) => s.calls?.shortShare },
+  { group: 'Cuộc gọi', label: 'Số ngày có dữ liệu call', kind: 'num', good: null, get: (s) => s.calls?.days },
 ];
+
+/** Số liệu cuộc gọi của từng tháng (Sheet "Dữ liệu call"): Map tháng → { calls, success, rate, avg, shortShare, days, agents, perDay, okPerDay }. */
+export function callMonths(all) {
+  const out = new Map();
+  for (const t of analyzeMonths(all, { shortSec: 30 }).team) {
+    const list = all.filter((c) => c.ym === t.ym);
+    const agentDays = new Set(list.map((c) => `${c.code}|${c.day}`)).size;
+    out.set(t.ym, { ...t, agents: new Set(list.map((c) => c.code)).size, perDay: agentDays ? t.calls / agentDays : null, okPerDay: agentDays ? t.success / agentDays : null });
+  }
+  return out;
+}
 
 /** Nhận định bằng lời khi so sánh tháng `a` (mới) với tháng `b`: [{ tone, text }]. */
 export function compareInsights(a, b) {

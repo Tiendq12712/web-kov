@@ -49,3 +49,31 @@ export function analyzeAddonDetail(rows, members, { month, code = null } = {}) {
   const total = { acts: acts.length, earned: scoredActs.reduce((s, a) => s + a.points, 0), full: scoredActs.length * FULL, lost: scoredActs.reduce((s, a) => s + a.lost, 0), missing: acts.filter((a) => a.missing).length, done: scope.reduce((s, m) => s + (m.addon?.done ?? 0), 0), target: scope.reduce((s, m) => s + (m.addon?.target ?? 0), 0) };
   return { acts, byType, people, total, kinds, hasScores: scoredActs.length > 0 };
 }
+
+/**
+ * So sánh add-on qua các tháng. list: [{ month, rows (data chi tiết của tháng), members (nhân sự của tháng, đã trừ điểm) }].
+ * Mỗi tháng: số add-on từng loại và tỉ trọng trong tổng, tỉ lệ điểm đạt của loại có điểm (Payment, Kship, HDDT), Add-on trong KPI (đạt / chỉ tiêu).
+ */
+export function compareAddonMonths(list, { code = null } = {}) {
+  const months = [...list].sort((a, b) => a.month.localeCompare(b.month)).map(({ month, rows, members }) => {
+    const a = analyzeAddonDetail(rows, members, { month, code });
+    const kinds = Object.fromEntries(a.byType.map((t) => [t.kind, t]));
+    const scored = a.byType.filter((t) => t.scored && t.acts);
+    const full = scored.reduce((s, t) => s + t.acts * FULL, 0), earned = scored.reduce((s, t) => s + t.earned, 0);
+    return {
+      month, kinds, acts: a.total.acts, people: new Set(a.acts.map((x) => x.code)).size, staff: (code ? members.filter((m) => m.code === code) : members).length,
+      earned, full, scoredRate: full ? earned / full : null, lost: a.total.lost, missing: a.total.missing,
+      done: a.total.done, target: a.total.target, kpiRate: a.total.target ? a.total.done / a.total.target : null,
+    };
+  });
+  const kinds = ADDONS.filter((k) => months.some((m) => m.kinds[k]?.acts));
+  const rows = kinds.map((kind) => ({
+    kind, scored: Boolean(FLAG_TYPE[kind]),
+    cells: months.map((m) => {
+      const t = m.kinds[kind];
+      const acts = t?.acts ?? 0;
+      return { acts, share: m.acts ? acts / m.acts : null, rate: t?.scored && acts ? t.earned / (acts * FULL) : null, lost: t?.lost ?? 0 };
+    }),
+  }));
+  return { months, rows };
+}

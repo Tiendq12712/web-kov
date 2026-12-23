@@ -1330,3 +1330,13 @@ details.mm-multi--good summary { border-color: var(--good-fill); color: var(--go
 
 /* Nhóm "Đang điều chỉnh lại" trên thanh menu: chữ xám (đặt cuối tệp để thắng màu của tab đang chọn) */
 :root:root .tabs .tab.is-paused, :root:root .bottom-nav__item.is-paused { color: #8d878a; }
+/* So sánh tháng: bảng Add-on từng loại (một số mỗi ô + thanh độ lớn) */
+.ak-table td.ak-cell { min-width: 96px; text-align: left; vertical-align: middle; }
+.ak-table .ak-val { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ak-table .ak-cell .trend-delta { margin-left: 6px; font-size: .78em; }
+.ak-table .ak-bar { display: block; height: 4px; margin-top: 5px; border-radius: 4px; background: color-mix(in srgb, var(--muted, #888) 16%, transparent); }
+.ak-table .ak-bar i { display: block; height: 100%; border-radius: 4px; background: var(--btn); }
+.ak-table .ak-bar i.is-bad { background: var(--bad); }
+.ak-table tr.ak-total td { border-top: 2px solid color-mix(in srgb, var(--muted, #888) 35%, transparent); }
+.ak-table th { min-width: 96px; }
+.ak-views { margin: 0 0 10px; }

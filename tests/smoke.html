@@ -247,6 +247,23 @@ await test('Chấm call: kiểu ghi "-1%: Tên lỗi" và thống kê lỗi (t�
   eq([it.count, it.rate, it.penalty], [3, 0.75, 6], 'số lần, tỉ lệ trên call đã chấm, tổng điểm trừ'); eq(it.who.map((w) => [w.name, w.n]), [['An', 2], ['Bình', 1]], 'ai hay mắc');
 });
 
+await test('Chấm call: thống kê vấn đề hay gặp và hướng xử lý', async () => {
+  const base = { note: '', feedback: '', errors: [], date: '2026-10-05', ts: 1, code: '1', name: 'An' };
+  const list = [
+    { ...base, feedback: 'Em lưu ý gọi cuộc 2 cũng nên giới thiệu thông tin bản thân từ đầu cho KH nhé' },
+    { ...base, code: '2', name: 'Bình', feedback: 'Chưa xác thực họ tên đại diện HĐ, Xác thực sai thông tin phần cứng' },
+    { ...base, note: 'Xác thực đầy đủ, giọng nói rõ ràng' },
+    { ...base, feedback: 'Phần gợi mở còn hơi máy móc; Linh chưa kịp giới thiệu về chữ ký số' },
+  ];
+  const p = cs.analyzeProblems(list), by = Object.fromEntries(p.map((x) => [x.id, x]));
+  eq([by.intro.count, by.verify.count, by.dump.count, by.missed.count], [1, 1, 1, 1], 'mỗi call tính một lần cho mỗi nhóm');
+  eq(by.verify.people.map((w) => w.name), ['Bình']); eq(Math.round(by.intro.share * 100), 25, 'tỉ lệ trên toàn bộ call');
+  const csv = await import(`${root}js/views/callScores.js`);
+  const page = String(csv.callScoreView({ rows: list.map((r) => ({ ...r, month: '2026-10', retailer: '', activityId: '', errors: [], ratings: [], bonus: [], penalty: 0, score: 0, phone: '', scoredDate: '', type: '', quality: { level: 'weak', reasons: [] } })) }, { month: 'all', person: 'all', quality: 'all', err: 'all', text: '' }, { manager: true, code: null, names: new Map() }));
+  eq(page.includes('Vấn đề hay gặp và hướng xử lý') && page.includes('Chuẩn hóa câu chào'), true, 'trang hiện bảng vấn đề và hướng xử lý');
+  eq(p.every((x) => x.advice.length > 20), true, 'mỗi nhóm có hướng xử lý'); eq(cs.analyzeProblems([{ ...base, note: 'Tốt' }]).length, 0, 'call khen không bị tính là vấn đề');
+});
+
 await test('Chấm call: xếp loại từng call (tốt / chưa tốt / cần chấn chỉnh ngay)', () => {
   const base = { note: '', feedback: '', score: 0, penalty: 0, ratings: [], bonus: [], errors: [] };
   const lv = (o) => cs.assess({ ...base, ...o }).level;
@@ -844,6 +861,30 @@ await test('Chi tiết Add-on: thống kê theo loại, nhân sự và từng ac
   eq(ad.analyzeAddonDetail(rows, members, { month: '2026-10', code: '9002' }).acts.length, 3, 'xem một nhân sự chỉ thấy act của người đó (2 Payment/Kship + 1 phần cứng)'.length ? 3 : 0);
 });
 
+await test('So sánh tháng: nhiều tháng, add-on từng loại, dữ liệu cuộc gọi', async () => {
+  const ad = await import(`${root}js/addonDetail.js`), av = await import(`${root}js/views/addonDetail.js`);
+  const mk = (code, done) => ({ code, name: `NS ${code}`, addon: { target: 50, done, rate: done / 50 } });
+  const row = (ym, code, add) => ({ month: ym, created: `${ym}-05`, handler: `${code} - NS - CS`, retailer: '1', add });
+  const list = [
+    { month: '2026-11', members: [mk('1', 20), mk('2', 10)], rows: [row('2026-11', '1', ['Mua phần cứng']), row('2026-11', '2', ['Chuyển lead tái ký'])] },
+    { month: '2026-10', members: [mk('1', 40), mk('2', 30)], rows: [row('2026-10', '1', ['Mua phần cứng', 'Chuyển lead tái ký']), row('2026-10', '2', ['Mua phần cứng']), row('2026-10', '9', ['Mua phần cứng'])] },
+  ];
+  const c = ad.compareAddonMonths(list);
+  eq(c.months.map((m) => [m.month, m.acts, m.people, m.kpiRate]), [['2026-10', 3, 2, 0.7], ['2026-11', 2, 2, 0.3]], 'xếp tháng cũ → mới; nhân sự ngoài danh sách không tính');
+  const hw = c.rows.find((r) => r.kind === 'Mua phần cứng');
+  eq(hw.cells.map((x) => [x.acts, Math.round(x.share * 100)]), [[2, 67], [1, 50]], 'số add-on và tỉ trọng trong tổng');
+  eq(c.rows.map((r) => r.kind), ['Mua phần cứng', 'Chuyển lead tái ký'], 'chỉ hiện loại có add-on');
+  eq(ad.compareAddonMonths(list, { code: '2' }).months.map((m) => m.acts), [1, 1], 'xem một nhân sự');
+  const cv = await import(`${root}js/views/compare.js`), cmpx = await import(`${root}js/compare.js`);
+  const sum = (month, kpi, acts, calls) => ({ month, kpi: { kpi, need: null, main: null, addon: null, actDone: 10, people: 2 }, rep: null, sla: null, people: new Map([['1', { code: '1', name: 'An', kpi }]]), addon: { acts, staff: 2, scoredRate: null, lost: 0, kpiRate: 0.5 }, addonKinds: [{ kind: 'Chuyển lead tái ký', acts, share: 1, rate: null }], addonOrder: ['Chuyển lead tái ký'], addonBy: new Map([['1', acts]]), calls });
+  const cm = { calls: 100, success: 40, rate: 0.4, perDay: 50, okPerDay: 20, avg: 95, shortShare: 0.2, days: 2 };
+  const page = String(cv.compareView({ months: [{ month: '2026-09' }, { month: '2026-10' }, { month: '2026-11' }], sel: ['2026-09', '2026-10', '2026-11'], sums: [sum('2026-09', 0.5, 4, cm), sum('2026-10', 0.6, 6, { ...cm, rate: 0.5 }), sum('2026-11', 0.4, 2, null)], status: { calls: '' } }));
+  eq(['Tháng 9/2026', 'Tháng 11/2026', 'Tổng add-on', 'Tỉ lệ kết nối (dữ liệu call)', '1p35s', 'Chuyển lead tái ký', 'Theo nhân sự', 'T9/2026 → T11/2026'].map((t) => page.includes(t)), Array(8).fill(true), 'so sánh 3 tháng có KPI, add-on, cuộc gọi, nhân sự');
+  eq(String(cv.compareView({ months: [{ month: '2026-09' }, { month: '2026-10' }], sel: ['2026-10'], sums: null })).includes('ít nhất hai tháng'), true, 'chọn một tháng thì nhắc chọn thêm');
+  const cms = cmpx.callMonths([{ ym: '2026-10', code: '1', day: 1, ok: true, talk: 60 }, { ym: '2026-10', code: '1', day: 1, ok: false, talk: 0 }, { ym: '2026-10', code: '2', day: 2, ok: true, talk: 20 }]).get('2026-10');
+  eq([cms.calls, cms.success, cms.perDay, cms.okPerDay, cms.agents], [3, 2, 1.5, 1, 2], 'cuộc gọi / người / ngày');
+});
+
 await test('Ứng dụng (Admin): bộ lọc dùng chung, đánh dấu đã nghe, báo cáo Excel, Nhật ký, cảnh báo nền', async () => {
   const app = await bootApp({ root, email: 'admin@kiotviet.com', configId: CFG.configSheet });
   const change = (sel, value) => { const el = app.doc.querySelector(sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -878,6 +919,27 @@ await test('Đồng bộ CRM: cookie hết hạn thì báo rõ, dừng và hư�
     app.click('[data-act="alert-close"]'); await sleep(300); eq(app.doc.querySelector('.alert--bad'), null, 'đóng được thông báo');
     eq(app.errors(), [], 'không lỗi chạy');
   } finally { app.stop(); }
+});
+
+await test('Kiểm soát quy trình v1.9: Không nghe máy, Chặn tổng đài, Zalo tham khảo và giữ tương thích tháng cũ', async () => {
+  const ctl = await import(`${root}js/control.js`), jt = await import(`${root}js/jobType.js`);
+  const base = { status: 'Đã làm', handler: '9001 - An - CS', tasks: [], feature: '', featureGroup: '', reason: '', usage: '', createdTs: 1, modifiedTs: 1 };
+  const rows = [
+    { ...base, month: '2026-12', contact: 'Không nghe máy', calls: 2, desc: '02/12 Hotline di động - 0901234567 - KNM; Zalo - Đã gửi kết bạn' },
+    { ...base, month: '2026-12', contact: 'Không nghe máy', calls: 2, desc: '02/12 gọi tổng đài 2 lần KH không nghe máy, đã gửi Zalo' },
+    { ...base, month: '2026-12', contact: 'Số chặn quảng cáo/tổng đài', calls: 1, desc: '03/12 Hotline di động - 0901234567 - KNM; Zalo - Chưa chấp nhận kết bạn' },
+    { ...base, month: '2026-12', contact: 'Số chặn quảng cáo/tổng đài', calls: 1, desc: '03/12 gọi hệ thống bị chặn tổng đài, chưa liên hệ được KH' },
+    { ...base, month: '2026-12', contact: 'Không nghe máy', calls: 2, desc: '04/12 Hotline di động - 0901234567 - không nghe máy lần 1' },
+  ];
+  const a12 = ctl.analyzeControl(rows, { month: '2026-12' });
+  eq([a12.total, a12.flaggedCount], [5, 2], '2 ca thiếu Hotline tính lỗi; 2 ca đủ Hotline+Zalo đạt; 1 ca thiếu Zalo chỉ cảnh báo tham khảo');
+  eq(a12.byRule.find((r) => r.rule.id === 'zalo').count, 2, 'cảnh báo tham khảo Zalo đếm đúng');
+  const old = ctl.analyzeControl([{ ...base, month: '2026-11', contact: 'Không nghe máy', calls: 2, desc: '15/11 gọi tổng đài 2 lần không nghe máy, đã ghi đủ' }], { month: '2026-11' });
+  eq(old.flaggedCount, 1, 'tháng trước 12/2026 vẫn giữ ngưỡng Không nghe máy ≥ 3');
+  const jm = jt.metrics([{ status: 'Đã làm', contact: 'Số chặn quảng cáo/tổng đài', impact: false, add: [] }]);
+  eq(jm.blocked, 1, 'jobType đếm Số chặn quảng cáo/tổng đài');
+  const sm = seg.analyzeSegment([{ month: '2026-12', source: 'T15', status: 'Đã làm', contact: 'Số chặn quảng cáo/tổng đài', impact: false, tasks: [], add: [], handler: '9001 - An - CS', created: '2026-12-01' }], { key: 't15', month: '2026-12' });
+  eq([sm.m.seg.failCount, sm.contactMix.some((c) => c.name === 'Số chặn quảng cáo/tổng đài' && c.seg === 1)], [1, true], 'segment tính Số chặn quảng cáo/tổng đài');
 });
 
 const pass = !fails.length;

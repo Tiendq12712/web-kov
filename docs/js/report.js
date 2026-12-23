@@ -23,7 +23,7 @@ export function toSeconds(v) {
 }
 const toNumber = (v) => (typeof v === 'number' ? v : null);
 const codeOf = (name) => /\((\d+)\)\s*$/.exec(name)?.[1] ?? null;
-const shortName = (name) => name.split(',')[0].trim();
+const shortName = (name) => (name.includes(',') ? name.split(',')[0] : name.replace(/^DVKH\s+\S+\s+/i, '').replace(/\s*\(\d+\)\s*$/, '')).trim();
 
 /** Bản đồ "chữ tiêu đề -> số cột", lấy lần xuất hiện đầu tiên tính từ `from`. */
 function columnsFrom(row, from) {

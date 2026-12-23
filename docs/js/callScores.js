@@ -157,3 +157,37 @@ export function assess(r) {
   if (level === 'good' && r.score >= 4) reasons.push(`Điểm đánh giá ${r.score}/5`);
   return { level, reasons };
 }
+
+/* ---------- Vấn đề team hay gặp (nhóm theo nội dung nhận xét, góp ý và lỗi bị trừ điểm) ---------- */
+/** Mỗi nhóm: nhận ra bằng từ khóa trên chữ không dấu, kèm hướng xử lý gợi ý cho quản lý/coach. */
+export const PROBLEMS = [
+  { id: 'intro', label: 'Chưa giới thiệu tên bản thân, chưa gọi tên KH, lời chào chưa rõ', test: /(chua|thieu|nen|nho)[^.\n]{0,40}(gioi thieu (ten|thong tin ban than)|goi ten kh|bao ten)|bao ten ban than hoi nho|loi chao[^.\n]{0,40}chua|chua (thuc su )?ro rang|chuan hoa cau chao|xac thuc ten kh|cuoc (2|hai)[^.\n]{0,30}gioi thieu/, advice: 'Chuẩn hóa câu chào đầu cuộc gọi, kể cả cuộc gọi lần 2, và nhắc gọi tên KH ngay đầu cuộc. Luyện chào theo kịch bản trong buổi họp đầu tuần.' },
+  { id: 'verify', label: 'Xác thực / cập nhật thông tin KH thiếu hoặc sai (địa chỉ, họ tên đại diện, phần cứng)', test: /chua (xac thuc|sua|cap nhat)[^.\n]{0,50}(dia chi|ten|ho ten|phuong|ndd|kh)|xac thuc sai|sua lai thong tin|chua xac thuc|xem truoc ten va (gh|dia chi)|thong tin (phuong|dia chi)|sua lai slg|ghi nhan sai/, advice: 'Cho SC xem trước hợp đồng trước khi gọi, xác thực lần lượt họ tên người đại diện, địa chỉ, phần cứng rồi cập nhật ngay vào act. Quản lý rà ngẫu nhiên 5 act/người/tuần.' },
+  { id: 'note', label: 'Ghi note, mô tả, số lượng cuộc gọi trong act thiếu hoặc sơ sài', test: /(chua|khong|thieu|sua)[^.\n]{0,40}(note|ghi chu|mo ta|ticket|slg cuoc goi|ghi nhan)|note[^.\n]{0,30}(chua chinh xac|so dien thoai)|so sai\/thieu|so dien thoai kh cho vao mo ta/, advice: 'Dùng mẫu note cố định: kết quả cuộc gọi, số ticket, số liên hệ phụ, lịch hẹn. Nhắc ghi note ngay sau cuộc gọi, không để dồn cuối ngày.' },
+  { id: 'recall', label: 'Liên hệ lại sai giờ, sai ngày hẹn hoặc chưa gọi lại số chính / chưa báo sales', test: /goi (lai )?(dung|vao) (ngay|gio)|goi gio (nghi )?trua|gio nghi trua|khung gio (nay|trua)|knm[^.\n]{0,20}(ko|khong) bao sale|khong bao sale|ko chuyen sales|chua goi lai cho so chinh|goi lai 1 cuoc|chua goi lai|khong chuyen sale/, advice: 'Đặt nhắc hẹn theo đúng giờ KH đã chọn, ghi khung giờ không nghe máy vào note. Cuộc gọi KNM phải ghi rõ đã báo sales hay chưa.' },
+  { id: 'dump', label: 'Giới thiệu tính năng dồn dập, máy móc, không bám nhu cầu KH', test: /don dap|may moc|liet ke|ke khai|bi khop|chua biet khai thac|tu van (qua nhieu|toi \d tinh nang)|chi mang tinh chat gioi thieu|ngat nghi de lang nghe|chua mang tinh chat huong dan|thieu nhay ben/, advice: 'Mỗi cuộc chỉ giới thiệu 1-2 tính năng sát ngành của KH. Hỏi vấn đề đang gặp trước, ngắt nghỉ để nghe phản hồi. Khi KH đang vướng việc, xử lý xong rồi mới tư vấn thêm.' },
+  { id: 'missed', label: 'Bỏ lỡ cơ hội: chấp nhận từ chối ngay, chưa đề xuất hỗ trợ hoặc xin liên hệ người dùng', test: /chua (ki|kip|chu dong)[^.\n]{0,60}(gioi thieu|de xuat|xin|goi y|huong dan|khai thac)|chap nhan ngay|chi dung lai o muc|bo lo|(khong|chua) (xin|chu dong xin)[^.\n]{0,40}(so|zalo|thong tin)|chua tu van|chua chu dong|chua tao them duoc|nen chu dong|nen goi mo|nen khoi goi|chu dong huong dan/, advice: 'Khi KH từ chối, hỏi thêm lý do và nêu lợi ích hoặc rủi ro cụ thể trước khi dừng. Khi KH nhờ người khác, xin số hoặc Zalo của người đó và hẹn lịch hỗ trợ. Coach/SM nên mô phỏng lại các tình huống từ chối.' },
+  { id: 'fluent', label: 'Giao tiếp lúng túng, ngập ngừng, lặp lại câu hỏi hoặc diễn đạt chưa mượt', test: /lung tung|ngap ngung|chua (muot|troi chay)|dien dat chua|lap lai (cau|may moc)|bi lap lai|con (hoi )?lung tung|chua biet cach phan hoi|ngai trao doi/, advice: 'Đọc lại kịch bản và luyện câu hỏi gợi mở, tham khảo cách xử lý từ chối với coach/SM. Cho nghe lại call tốt của đồng đội làm mẫu. Chuẩn bị tên và địa chỉ KH trước khi gọi để không ngập ngừng.' },
+  { id: 'attitude', label: 'Ứng xử: bao biện, thiếu đồng cảm, chưa xin lỗi hoặc xoa dịu KH', test: /bao bien|thieu (thau hieu|dong cam|ton trong)|dong cam|phan tran|xoa diu|xin loi chan thanh|vi pham quy dinh ung xu|loi ung xu/, advice: 'Gặp KH phàn nàn: xin lỗi, đồng cảm trước rồi mới nêu giải pháp, không giải thích nội bộ hay bao biện. Với call vi phạm ứng xử, quản lý trao đổi riêng và nghe lại cùng nhân sự.' },
+  { id: 'tech', label: 'Hướng dẫn kỹ thuật còn máy móc, chưa chi tiết với KH lớn tuổi / không rành máy', test: /anydesk[^.\n]{0,60}(lung tung|may moc)|khach lon tuoi|chua chi tiet|can chu dong huong dan|chu dong ultraviewer|mo ta chi tiet de hieu|huong dan (tim|khach)[^.\n]{0,40}(may moc|lung tung)/, advice: 'Mô tả thao tác bằng hình ảnh dễ nhận (ví dụ dãy số màu đỏ trong AnyDesk), chủ động kết nối từ xa kiểm tra giúp KH, và gửi hướng dẫn qua Zalo sau cuộc gọi.' },
+];
+
+/**
+ * Thống kê vấn đề team hay gặp. Mỗi call tính một lần cho mỗi nhóm; nhận ra theo từ khóa trong cột Nhận xét, Góp ý và tên lỗi bị trừ điểm.
+ * Trả về [{ id, label, advice, count, share, people: [{ code, name, n }], examples: [{ date, name, text }] }] xếp theo số call giảm dần (bỏ nhóm không có call).
+ */
+export function analyzeProblems(list) {
+  const total = list.length;
+  const hit = new Map(PROBLEMS.map((p) => [p.id, []]));
+  for (const r of list) {
+    const text = plain(`${r.note}\n${r.feedback}\n${r.errors.map((e) => e.text).join('\n')}`);
+    if (!text.trim()) continue;
+    for (const p of PROBLEMS) if (p.test.test(text)) hit.get(p.id).push(r);
+  }
+  return PROBLEMS.map((p) => {
+    const calls = hit.get(p.id), who = new Map();
+    for (const r of calls) { const w = who.get(r.code || r.name) ?? who.set(r.code || r.name, { code: r.code, name: r.name, n: 0 }).get(r.code || r.name); w.n += 1; }
+    const examples = [...calls].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0)).slice(0, 2).map((r) => ({ date: r.date, name: r.name, text: cleanNote(r.feedback || r.note).slice(0, 160) }));
+    return { id: p.id, label: p.label, advice: p.advice, count: calls.length, share: ratio(calls.length, total), people: [...who.values()].sort((a, b) => b.n - a.n), examples };
+  }).filter((p) => p.count).sort((a, b) => b.count - a.count);
+}

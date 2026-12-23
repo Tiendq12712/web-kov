@@ -5,15 +5,36 @@
  */
 import { classify } from './slaDetail.js';
 
-/** Số cuộc gọi tối thiểu trước khi chuyển "Đã làm" (Quy trình 4.6.1). */
+/** Số cuộc gọi tối thiểu trước khi chuyển "Đã làm" (Quy trình 71QTKIOTVIET mục 4.4, 4.5.1, 4.6.1). */
 const MIN_CALLS = { 'Không nghe máy': 3, 'Thuê bao': 2, 'Sai số': 1, 'Hẹn liên hệ sau': 3, 'Kết nối thành công': 1 };
+const BLOCKED = 'Số chặn quảng cáo/tổng đài';
+const V19_FROM = '2026-12';   // v1.9 (01/12/2026): mở rộng 2 Tổng đài + 1 Hotline (Không nghe máy) và 1 Tổng đài + 1 Hotline (Chặn tổng đài) cho tất cả tệp KH
+const isV19 = (r) => !r.month || r.month >= V19_FROM;
 const TICKET_TASK = /ticket|chuyển sale|chuyển lead/i;
 const HAS_TICKET = /TT\d+|ticket\s*[:#-]?\s*\d+|\b\d{6,}\b/i;
 const HAS_DATE = /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b/;
+const HAS_HOTLINE = /\bhotline\b/i;
+const HAS_ZALO = /\bzalo\b/i;
+
+function checkCalls(r) {
+  if (r.calls == null) return '';
+  if (isV19(r) && r.contact === 'Không nghe máy') {
+    if (r.calls < 2) return `Không nghe máy: ${r.calls}/2 cuộc Tổng đài (+ 1 Hotline)`;
+    if (r.calls === 2 && !HAS_HOTLINE.test(r.desc)) return 'Không nghe máy: mới 2 cuộc Tổng đài, thiếu ghi nhận gọi Hotline';
+    return '';
+  }
+  if (r.contact === BLOCKED) {
+    if (r.calls < 1) return `${BLOCKED}: 0/1 cuộc Tổng đài (+ 1 Hotline)`;
+    if (r.calls === 1 && !HAS_HOTLINE.test(r.desc)) return `${BLOCKED}: mới 1 cuộc Tổng đài, thiếu ghi nhận gọi Hotline`;
+    return '';
+  }
+  const need = MIN_CALLS[r.contact];
+  return need != null && r.calls < need ? `${r.contact}: ${r.calls}/${need} cuộc` : '';
+}
 
 export const RULES = [
-  { id: 'calls', label: 'Chưa gọi đủ số cuộc gọi theo quy định', penalty: '1%', hint: 'Không nghe máy ≥ 3 cuộc, thuê bao ≥ 2, sai số ≥ 1, hẹn liên hệ sau ≥ 3 (2 lần gọi lại, không tính cuộc đầu), kết nối thành công ≥ 1 trước khi chuyển "Đã làm".',
-    test: (r) => { const need = MIN_CALLS[r.contact]; return need != null && r.calls != null && r.calls < need ? `${r.contact}: ${r.calls}/${need} cuộc` : ''; } },
+  { id: 'calls', label: 'Chưa gọi đủ số cuộc gọi theo quy định', penalty: '1%', hint: 'Từ 12/2026 (v1.9): Không nghe máy ≥ 2 Tổng đài + 1 Hotline (trước đó ≥ 3), chặn quảng cáo/tổng đài ≥ 1 Tổng đài + 1 Hotline, thuê bao ≥ 2, sai số ≥ 1, hẹn liên hệ sau ≥ 3 (2 lần gọi lại, không tính cuộc đầu), kết nối thành công ≥ 1 trước khi chuyển "Đã làm".',
+    test: checkCalls },
   { id: 'nocontact', label: 'Đã làm nhưng chưa ghi tình trạng liên hệ', penalty: '5%', hint: 'Ghi nhận sai/thiếu thông tin bắt buộc trên hệ thống.',
     test: (r) => (!r.contact ? 'Thiếu tình trạng liên hệ' : '') },
   { id: 'desc', label: 'Mô tả thiếu hoặc sơ sài', penalty: '5%', hint: 'Mô tả phải có ngày liên hệ, nội dung trao đổi và quá trình hỗ trợ.',
@@ -24,6 +45,8 @@ export const RULES = [
     test: (r) => (r.tasks.some((t) => /tư vấn tính năng/i.test(t)) && (!r.feature || !r.featureGroup) ? 'Thiếu nhóm tính năng hoặc tính năng' : '') },
   { id: 'reason', label: 'Kết nối thành công nhưng chưa ghi nguyên nhân', penalty: 'Tham khảo', hint: 'Nên ghi nguyên nhân khi khách chưa dùng hoặc có vướng mắc (chỉ cảnh báo, không tính trừ).', soft: true,
     test: (r) => (r.contact === 'Kết nối thành công' && !r.reason && /chưa đưa vào sử dụng|đang check/i.test(r.usage) ? 'Chưa dùng/đang check nhưng thiếu nguyên nhân' : '') },
+  { id: 'zalo', label: 'Không nghe máy / chặn tổng đài chưa ghi nhận Zalo', penalty: 'Tham khảo', hint: 'Quy trình 4.5.1 / 4.6.1 (v1.9, từ 12/2026): sau Tổng đài và Hotline vẫn chưa nghe máy, kết nối Zalo theo dõi 3 ngày làm việc và ghi cú pháp trong Mô tả (chỉ cảnh báo, không tính trừ).', soft: true,
+    test: (r) => (isV19(r) && (r.contact === 'Không nghe máy' || r.contact === BLOCKED) && !HAS_ZALO.test(r.desc) ? `${r.contact}: chưa ghi nhận kết nối Zalo` : '') },
 ];
 
 /** Trừ thưởng theo tỉ lệ đạt SLA (Quy định 5.1.1 mục 7). */

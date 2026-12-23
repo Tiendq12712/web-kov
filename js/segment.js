@@ -86,7 +86,7 @@ export function metrics(rows, today) {
   const addRows = rows.filter((r) => r.add.length || r.addPts > 0);
   const open = rows.filter((r) => r.status === 'Chưa làm' || r.status === 'Đang làm');
   const age = (r) => (r.created ? Math.round((new Date(today) - new Date(r.created)) / 86_400_000) : 0);
-  const fail = contacted.filter((r) => ['Không nghe máy', 'Thuê bao', 'Sai số'].includes(r.contact));
+  const fail = contacted.filter((r) => ['Không nghe máy', 'Thuê bao', 'Sai số', 'Số chặn quảng cáo/tổng đài'].includes(r.contact));
   return {
     n: rows.length, done: done.length, open: open.length, todo: rows.filter((r) => r.status === 'Chưa làm').length,
     contacted: contacted.length, conn: conn.length, connRate: ratio(conn.length, contacted.length),
@@ -124,7 +124,7 @@ export function analyzeSegment(all, { key, month = 'all', today = localToday() }
   const reasons = [...sr].map(([k, v]) => ({ name: k, seg: v, all: ar.get(k) ?? 0, segShare: ratio(v, segConn.length), allShare: ratio(ar.get(k) ?? 0, allConn.length) })).sort((a, b) => b.seg - a.seg);
   reasons.forEach((r) => { r.times = ratio(r.segShare, r.allShare); });
 
-  const contactMix = ['Kết nối thành công', 'Không nghe máy', 'Thuê bao', 'Hẹn liên hệ sau', 'Sai số'].map((k) => ({ name: k, seg: seg.filter((r) => r.contact === k).length, all: inMonth.filter((r) => r.contact === k).length }));
+  const contactMix = ['Kết nối thành công', 'Không nghe máy', 'Thuê bao', 'Hẹn liên hệ sau', 'Sai số', 'Số chặn quảng cáo/tổng đài'].map((k) => ({ name: k, seg: seg.filter((r) => r.contact === k).length, all: inMonth.filter((r) => r.contact === k).length }));
   const segContacted = m.seg.contacted, allContacted = m.all.contacted;
   contactMix.forEach((c) => { c.segShare = ratio(c.seg, segContacted); c.allShare = ratio(c.all, allContacted); });
 

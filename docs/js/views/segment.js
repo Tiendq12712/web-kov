@@ -50,7 +50,7 @@ export function segmentView(data, ui) {
         ${countRow('Tổng data', 'n')}${countRow('Đã làm', 'done')}${countRow('Còn tồn (chưa làm + đang làm)', 'open')}
         ${row('Tỉ lệ còn tồn', 'openShare', p1, 'down')}
         ${row('Tỉ lệ kết nối thành công', 'connRate', p1, 'up')}
-        ${row('Liên hệ không được (không nghe máy, thuê bao, sai số)', 'failRate', p1, 'down')}
+        ${row('Liên hệ không được (không nghe máy, thuê bao, sai số, chặn số)', 'failRate', p1, 'down')}
         ${row('Impact / data đã làm', 'impactRate', p1, 'up')}
         ${row('Impact / data kết nối', 'impactConnRate', p1, 'up')}
         ${row('Add-on / data kết nối thành công', 'addRate', p1, 'up')}

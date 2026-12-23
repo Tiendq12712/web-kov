@@ -10,7 +10,7 @@ const SECTIONS = [
     ['h', 'Làm mới dữ liệu'],
     ['ul', ['Trên điện thoại: kéo từ đầu trang xuống để làm mới.', 'Trên máy tính: dùng nút làm mới ở thanh thông báo hoặc tải lại trang.', 'Dòng “Cập nhật” cho biết lần đồng bộ CRM gần nhất; số liệu chỉ mới bằng thời điểm đó.']],
     ['h', 'Kiểm soát data'],
-    ['p', 'Mục Vận hành → Kiểm soát kiểm tra data "Đã làm" theo Quy trình ONLINE: số cuộc gọi tối thiểu, mô tả và thông tin ghi nhận, ticket, nhóm tính năng khi tư vấn tính năng, cùng tiến độ SLA và mức trừ thưởng theo quy định. Quản lý xem cả team và danh sách data cần rà; nhân sự chỉ xem phần của mình. Đây là cảnh báo tự động, không thay cho việc quản lý rà soát.'],
+    ['p', 'Mục Vận hành → Kiểm soát kiểm tra data "Đã làm" theo Quy trình ONLINE (71QTKIOTVIET v1.9, hiệu lực 01/12/2026): số cuộc gọi tối thiểu (gồm Tổng đài + Hotline với Không nghe máy và Số chặn quảng cáo/tổng đài), mô tả và thông tin ghi nhận, ticket, nhóm tính năng khi tư vấn tính năng, cảnh báo tham khảo (Zalo, nguyên nhân), cùng tiến độ SLA và mức trừ thưởng theo quy định. Quản lý xem cả team và danh sách data cần rà; nhân sự chỉ xem phần của mình. Đây là cảnh báo tự động, không thay cho việc quản lý rà soát.'],
     ['h', 'Xuất bảng ra Excel hoặc PDF'],
     ['ul', ['Phía trên mỗi bảng có hai nút “⬇ Excel” và “⬇ PDF” (ở góc phải).', 'Excel: tải về file .xlsx của đúng bảng đang xem (số được giữ dạng số để tính toán).', 'PDF: mở hộp thoại in, chọn “Lưu dưới dạng PDF”; khổ A4 ngang, chỉ gồm bảng đó.', 'Bảng được xuất đúng như đang hiển thị (theo bộ lọc, khu vực, tháng bạn chọn).']],
     ['h', 'Cài như ứng dụng'],
@@ -41,6 +41,10 @@ const SECTIONS = [
   { id: 'callctl', icon: '🎧', title: 'Vận hành: Kiểm soát call', body: [
     ['p', 'Kết quả chấm chất lượng cuộc gọi lấy từ Sheet “Chấm call” (link thêm trong Thiết lập → Danh sách link, dòng tên “Chấm call”). Mỗi dòng là một call được chấm; các lỗi ghi dạng “Tên lỗi (-5%)”, ô trống là không lỗi.'],
     ['ul', ['Thẻ đầu trang: số call đã chấm, số call có lỗi, điểm trừ trung bình mỗi call và số call có điểm cộng.', 'Quản lý: bảng theo nhân sự (số call chấm, tỉ lệ lỗi, tổng và trung bình điểm trừ), lọc theo tháng và theo nhân sự. Tháng được tính theo cột “Thời gian tạo Activity” của call (không phải ngày chấm).', 'Lỗi theo giai đoạn của cuộc gọi và danh sách lỗi hay gặp giúp biết cần huấn luyện khâu nào.', 'Chi tiết từng call kèm nhận xét và góp ý của người chấm; mỗi call có nhãn Cần chấn chỉnh ngay / Chưa tốt / Tốt, và call chưa tốt có nút “Data cần nghe lại” để sang danh sách nghe lại của nhân sự đó.', 'Nhân sự chỉ thấy các call của mình.']],
+  ] },
+  { id: 'zalo', icon: '💬', title: 'Vận hành: Zalo & Hotline', body: [
+    ['p', 'Theo dõi kết nối Zalo và cuộc gọi Hotline khu vực, đối chiếu theo Retailer ID với data nhân sự.'],
+    ['ul', ['Quy trình 71QTKIOTVIET v1.9 (hiệu lực 01/12/2026) áp dụng cho tất cả tệp KH: khi Không nghe máy (2 cuộc Tổng đài) hoặc Số chặn quảng cáo/tổng đài (1 cuộc Tổng đài) chưa liên hệ được, gọi tối thiểu 1 cuộc Hotline di động (cách tối thiểu 60 phút), vẫn chưa nghe máy thì kết nối Zalo và theo dõi tối đa 3 ngày làm việc.', 'Chỉ dùng tài khoản Zalo đăng ký bằng hotline di động của khu vực (không dùng Zalo cá nhân) và ghi Mô tả trên Act đúng cú pháp Hotline di động / Zalo.', 'Bảng Zalo đối chiếu tình trạng kết bạn, phản hồi và tỉ lệ impact theo nguồn data, nhân sự và từng retailer.']],
   ] },
   { id: 'cinfo', icon: 'ℹ️', title: 'Vận hành: Customer Info', body: [
     ['ul', ['Chỉ hiện khi quản trị đã thêm link Power BI vào cấu hình.', 'Thống kê tỉ lệ SC dùng Customer Info, tư vấn tính năng và Act TVTN theo RCM (kèm tỉ lệ %).', 'Quản lý xem cả team, nhân sự xem phần của mình.']],

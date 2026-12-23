@@ -47,7 +47,9 @@ import { coachFor } from './coach.js';
 import { coachFloat } from './views/coach.js';
 import { libraryView, libraryListView, CHECK_ICON } from './views/library.js';
 import { hrView, hrRowsView } from './views/hr.js';
-import { summarizeMonth } from './compare.js';
+import { summarizeMonth, callMonths } from './compare.js';
+import { compareAddonMonths } from './addonDetail.js';
+import { ADDONS } from './segment.js';
 import { compareView } from './views/compare.js';
 import { findMember, showWelcome, hideWelcome } from './welcome.js';
 import { playIntro, resetIntro } from './motion.js';
@@ -426,6 +428,9 @@ document.addEventListener('click', (e) => {
   if (hit('[data-tab]')) { e.preventDefault(); els.detail.close(); return setTab(hit('[data-tab]').dataset.tab); }
   if (hit('[data-timesheet]')) return openMember(hit('[data-timesheet]').dataset.timesheet, { timesheet: true });
   if (hit('[data-zf-clear]')) { state.zalo.f = {}; return renderView(); }
+  if (hit('[data-cmp-month]')) { const ym = hit('[data-cmp-month]').dataset.cmpMonth, c = state.compare; c.sel = c.sel.includes(ym) ? c.sel.filter((m) => m !== ym) : [...c.sel, ym]; return renderView(); }
+  if (hit('[data-cmp-ak]')) { state.compare.ak = hit('[data-cmp-ak]').dataset.cmpAk; return renderView(); }
+  if (hit('[data-cmp-all]')) { state.compare.sel = monthList.map((m) => m.month); return renderView(); }
   if (hit('[data-ad-clear]')) { sharePerson('all'); state.addonD.type = 'all'; return renderView(); }
   if (hit('[data-addon-person]')) { sharePerson(hit('[data-addon-person]').dataset.addonPerson); return renderView(); }
   if (hit('[data-member]')) return openMember(hit('[data-member]').dataset.member);
@@ -559,7 +564,6 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'connect-rperson') { state.connect.rhythmPerson = e.target.value; return renderView(); }
   if (e.target.id === 'connect-short' || e.target.id === 'connect-long') { state.connect[e.target.id === 'connect-short' ? 'shortSec' : 'longSec'] = Number(e.target.value); return renderView(); }
   if (e.target.id === 'hr-region') { state.hr.region = e.target.value; return renderView(); }
-  if (e.target.id === 'compare-a' || e.target.id === 'compare-b') { state.compare[e.target.id === 'compare-a' ? 'a' : 'b'] = e.target.value; return renderView(); }
   if (e.target.id === 'trend-who') { sharePerson(e.target.value); return renderView(); }
   if (e.target.id === 'month') return setMonth(e.target.value);
   if (e.target.matches?.('[data-mm-check]')) { const box = e.target.closest('[data-mm-multi]'); return setEval(box, { results: [...box.querySelectorAll('[data-mm-check]:checked')].map((c) => c.value) }); }
@@ -662,33 +666,57 @@ async function refreshMonths() {
   state.data = await loadMonth(state.month);
 }
 
-/** Tải và tóm tắt hai tháng để so sánh (dùng lại bộ nhớ đệm của từng tháng). */
-async function loadCompare(a, b) {
-  const one = async (ym) => {
-    const data = await loadMonth(ym);
-    const report = hasReport(ym) ? await loadReport(ym).catch(() => null) : null;
-    return summarizeMonth(ym, data, report);
-  };
-  const [sa, sb] = await Promise.all([one(a), one(b)]);
-  return { a: sa, b: sb };
+/** Tóm tắt một tháng để so sánh (KPI, năng suất, SLA); dùng lại bộ nhớ đệm của từng tháng. */
+async function summaryOf(ym) {
+  const data = await loadMonth(ym);
+  const report = hasReport(ym) ? await loadReport(ym).catch(() => null) : null;
+  return summarizeMonth(ym, data, report);
 }
 
+/** Add-on của các tháng có data chi tiết: tải số KPI của tháng trước (để trừ điểm đúng tháng) rồi tới data chi tiết. */
+async function loadAddonMonths(wanted) {
+  const list = monthList.filter((m) => m.detail && wanted.includes(m.month)).map((m) => m.month);
+  const sets = await Promise.all(list.map(async (ym) => {
+    const data = await loadMonth(ym);
+    const d = await loadDetailFor([ym]);
+    return { month: ym, rows: d.rows, members: data.teams.flatMap((t) => t.members) };
+  }));
+  const c = compareAddonMonths(sets);
+  const byMonth = new Map(c.months.map((m, i) => [m.month, { ...m, kinds: c.rows.map((r) => ({ kind: r.kind, scored: r.scored, ...r.cells[i] })) }]));
+  for (const set of sets) {   // số add-on của từng nhân sự trong tháng
+    const by = new Map();
+    for (const m of set.members) by.set(m.code, compareAddonMonths([set], { code: m.code }).months[0]?.acts ?? 0);
+    byMonth.get(set.month).by = by;
+  }
+  return byMonth;
+}
+
+/** So sánh nhiều tháng: số KPI hiện trước, add-on và dữ liệu cuộc gọi tải thêm (nặng hơn) rồi bổ sung vào bảng. */
 function renderCompare() {
-  const c = state.compare;
-  c.a ??= monthList[0].month;
-  c.b ??= monthList[1].month;
-  const key = `${c.a}|${c.b}`;
+  const c = state.compare, all = monthList.map((m) => m.month);
+  c.sel = (c.sel ?? all.slice(0, 3)).filter((m) => all.includes(m));
+  const sel = [...c.sel].sort();
+  const key = sel.join('|');
   if (c.key !== key) Object.assign(c, { key, data: null, error: '', loading: false });
-  if (c.a !== c.b && !c.data && !c.loading && !c.error) {
+  if (sel.length >= 2 && !c.data && !c.loading && !c.error) {
     c.loading = true;
+    const d = (c.data = { sums: null, addon: null, calls: null, addonStatus: hasDetail() ? 'loading' : '', callsStatus: hasCalls() ? 'loading' : '' });
+    const redraw = () => { if (state.tab === 'compare' && c.key === key) renderView(); };
     let lost = false;
-    loadCompare(c.a, c.b)
-      .then((d) => { if (c.key === key) c.data = d; })
+    Promise.all(sel.map(summaryOf))
+      .then((list) => { d.sums = list; })
       .catch((err) => { if (err.code === 'auth') { lost = true; authLost(err.message); } else c.error = err.message; })
-      .finally(() => { c.loading = false; if (!lost && state.tab === 'compare' && c.key === key) renderView(); });
+      .finally(() => { c.loading = false; if (!lost) redraw(); });
+    if (hasDetail()) loadAddonMonths(sel).then((x) => { d.addon = x; d.addonStatus = ''; }).catch((err) => { d.addonStatus = err.message || 'lỗi tải'; }).finally(redraw);
+    if (hasCalls()) loadCalls().then((x) => { d.calls = callMonths(x.calls); d.callsStatus = ''; }).catch((err) => { d.callsStatus = err.message || 'lỗi tải'; }).finally(redraw);
   }
   if (c.error) return html`<p class="notice" role="alert">${c.error}</p>`;
-  return compareView({ months: monthList, a: c.a, b: c.b, data: c.data });
+  const d = c.data;
+  const sums = d?.sums?.map((s) => {
+    const a = d.addon?.get(s.month);
+    return { ...s, addon: a ?? null, addonKinds: a?.kinds ?? null, addonOrder: ADDONS, addonBy: a?.by ?? null, calls: d.calls?.get(s.month) ?? null };
+  }) ?? null;
+  return compareView({ months: monthList, sel, sums, status: { addon: d?.addonStatus ?? '', calls: d?.callsStatus ?? '' }, ak: c.ak });
 }
 
 /** Lưu ảnh chụp số liệu của ngày số liệu hiện tại vào tab Lịch sử (sau mỗi lần đồng bộ CRM hoặc khi quản lý bấm nút). */
