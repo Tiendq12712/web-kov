@@ -61,6 +61,67 @@ export function hotlineStats({ calls, totals }) {
   };
 }
 
+/** Ngày dạng "d/m" hoặc "d/m/yyyy" → "yyyy-mm-dd"; thiếu năm thì lấy năm gần nhất mà ngày đó chưa vượt quá hôm nay. Không đọc được → ''. */
+export function isoDay(value, today = new Date()) {
+  const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?$/.exec(String(value ?? '').trim());
+  if (!m) return '';
+  const d = +m[1], mo = +m[2];
+  let y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : today.getFullYear();
+  if (!m[3] && new Date(y, mo - 1, d) > today) y -= 1;
+  const date = new Date(y, mo - 1, d);
+  return date.getMonth() === mo - 1 && date.getDate() === d ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+}
+
+/** Các tháng có data (kết bạn hoặc cuộc gọi), mới nhất trước; 'none' (chưa ghi ngày kết bạn) xếp cuối. */
+export function zaloMonths(zalo, today = new Date()) {
+  const set = new Set([...zalo.map((z) => isoDay(z.date, today).slice(0, 7) || 'none'), ...(zalo.hotline?.calls ?? []).map((c) => c.day.slice(0, 7))]);
+  return [...set].sort((a, b) => (a === 'none') - (b === 'none') || b.localeCompare(a));
+}
+
+/** Tháng đang xem: tháng đã chọn nếu còn trong data (hoặc 'all'), không thì tháng mới nhất. */
+export const pickMonth = (zalo, picked, today = new Date()) => { const all = zaloMonths(zalo, today); return picked === 'all' || all.includes(picked) ? picked : all[0] ?? 'all'; };
+
+const prevMonth = (ym) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+
+/** Chỉ số của từng nhân sự (theo người làm ca mới nhất của retailer): tỷ lệ đồng ý, phản hồi, impact, số kết bạn trung bình mỗi ngày có kết bạn. */
+function staff(items) {
+  return [...new Set(items.map((x) => x.code).filter(Boolean))].map((code) => {
+    const mine = items.filter((x) => x.code === code);
+    const accepted = mine.filter((x) => x.accepted).length, replied = mine.filter((x) => x.replied).length;
+    const active = new Set(mine.map((x) => x.day).filter(Boolean)).size, dated = mine.filter((x) => x.day).length;
+    return { code, name: /^\d+\s*-\s*([^-]+)/.exec(mine[0].job.handler)?.[1]?.trim() ?? code, accepted, replied, acceptRate: rate(accepted, mine.length), replyRate: rate(replied, mine.length), perDay: rate(dated, active), ...group(mine) };
+  }).sort((a, b) => b.n - a.n);
+}
+
+/** Hàng "Trung bình" của bảng nhân sự: số lượng chia đều theo người; tỷ lệ tính trên tổng của cả nhóm. */
+function average(people) {
+  if (!people.length) return null;
+  const sum = (key) => people.reduce((a, p) => a + p[key], 0);
+  const n = sum('n'), done = sum('done'), accepted = sum('accepted'), replied = sum('replied'), impactDone = sum('impactDone');
+  const days = people.map((p) => p.perDay).filter((v) => v != null);
+  return {
+    total: { n, done, accepted, replied, impactDone },
+    n: n / people.length, done: done / people.length, impactDone: impactDone / people.length,
+    perDay: rate(days.reduce((a, v) => a + v, 0), days.length),
+    acceptRate: rate(accepted, n), replyRate: rate(replied, n), impactRate: rate(impactDone, done),
+  };
+}
+
+/** Gom theo tháng kết bạn (mới nhất trước; retailer chưa ghi ngày gom cuối). `days`: số retailer kết bạn từng ngày, đủ mọi ngày trong tháng. */
+function monthly(items) {
+  const keys = [...new Set(items.map((x) => x.month))].sort((a, b) => (a === 'none') - (b === 'none') || b.localeCompare(a));
+  return keys.map((month) => {
+    const mine = items.filter((x) => x.month === month);
+    const [y, m] = month.split('-').map(Number);
+    const days = month === 'none' ? [] : Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => {
+      const list = mine.filter((x) => Number(x.day.slice(8)) === i + 1);
+      return { day: i + 1, n: list.length, replied: list.filter((x) => x.replied).length };
+    });
+    const active = days.filter((d) => d.n).length;
+    return { month, accepted: mine.filter((x) => x.accepted).length, replied: mine.filter((x) => x.replied).length, days, active, perDay: active ? mine.length / active : null, ...group(mine) };
+  });
+}
+
 const codeOf = (h) => /^(\d+)\s*-/.exec(h ?? '')?.[1] ?? '';
 const rate = (a, b) => (b ? a / b : null);
 
@@ -80,7 +141,7 @@ export const sourceOf = (job) => {
 };
 
 /** Đối chiếu từng retailer của Zalo với data nhân sự: lấy ca mới nhất của retailer đó. */
-export function analyzeZalo(zalo, detail, f = {}) {
+export function analyzeZalo(zalo, detail, f = {}, today = new Date()) {
   const latest = new Map();
   const wanted = new Set(zalo.map((z) => z.retailer));
   for (const r of detail ?? []) {
@@ -89,13 +150,15 @@ export function analyzeZalo(zalo, detail, f = {}) {
     const cur = latest.get(id);
     if (!cur || (r.createdTs ?? 0) > (cur.createdTs ?? 0)) latest.set(id, r);
   }
-  const every = zalo.map((z) => ({ ...z, job: latest.get(z.retailer) ?? null, source: sourceOf(latest.get(z.retailer)), product: latest.get(z.retailer)?.product ?? '', code: codeOf(latest.get(z.retailer)?.handler) }));
-  const options = { persons: [...new Map(every.filter((x) => x.code).map((x) => [x.code, /^\d+\s*-\s*([^-]+)/.exec(x.job.handler)?.[1]?.trim() ?? x.code])).entries()].map(([code, name]) => ({ code, name })), products: [...new Set(every.map((x) => x.product).filter(Boolean))].sort(), sources: [...new Set(every.map((x) => x.source).filter(Boolean))].sort() };
+  const every = zalo.map((z) => ({ ...z, day: isoDay(z.date, today), month: isoDay(z.date, today).slice(0, 7) || 'none', lastDay: isoDay(z.last, today), job: latest.get(z.retailer) ?? null, source: sourceOf(latest.get(z.retailer)), product: latest.get(z.retailer)?.product ?? '', code: codeOf(latest.get(z.retailer)?.handler) }));
+  const options = { persons: [...new Map(every.filter((x) => x.code).map((x) => [x.code, /^\d+\s*-\s*([^-]+)/.exec(x.job.handler)?.[1]?.trim() ?? x.code])).entries()].map(([code, name]) => ({ code, name })), products: [...new Set(every.map((x) => x.product).filter(Boolean))].sort(), sources: [...new Set(every.map((x) => x.source).filter(Boolean))].sort(), months: [...new Set(every.map((x) => x.month))].sort((a, b) => (a === 'none') - (b === 'none') || b.localeCompare(a)) };
   const q = plain(f.q ?? '');
   const keep = (x) => (!q || plain(x.name).includes(q) || x.retailer.includes(q)) && (!f.accept || f.accept === 'all' || (f.accept === 'yes') === x.accepted) && (!f.reply || f.reply === 'all' || (f.reply === 'yes') === x.replied)
     && (!f.person || f.person === 'all' || x.code === f.person) && (!f.product || f.product === 'all' || x.product === f.product) && (!f.source || f.source === 'all' || x.source === f.source)
     && (!f.impact || f.impact === 'all' || (f.impact === 'yes' ? Boolean(x.job?.impact) : Boolean(x.job) && !x.job.impact));
-  const items = every, shown = every.filter(keep);   // thống kê tính trên toàn bộ retailer; bộ lọc chỉ áp dụng cho bảng từng retailer
+  const inMonth = (m) => every.filter((x) => m === 'all' || x.month === m);
+  const month = f.month || 'all';
+  const items = inMonth(month), shown = items.filter(keep);   // tháng áp cho mọi số liệu; các bộ lọc còn lại chỉ áp cho bảng từng retailer
   const by = (pred) => group(items.filter(pred));
   // Hai tình trạng kết bạn, mỗi tình trạng lại chia thành có / không phản hồi: bốn nhóm lá không giao nhau, cộng lại bằng tổng.
   const groups = [
@@ -107,15 +170,13 @@ export function analyzeZalo(zalo, detail, f = {}) {
     { key: 'noacc_rep', level: 2, leaf: true, label: 'Có phản hồi', ...by((x) => !x.accepted && x.replied) },
     { key: 'noacc_norep', level: 2, leaf: true, label: 'Không phản hồi', ...by((x) => !x.accepted && !x.replied) },
   ];
-  const codes = [...new Set(items.map((x) => x.code).filter(Boolean))];
-  const people = codes.map((code) => {
-    const mine = items.filter((x) => x.code === code);
-    return { code, name: /^\d+\s*-\s*([^-]+)/.exec(mine[0].job.handler)?.[1]?.trim() ?? code, accepted: mine.filter((x) => x.accepted).length, replied: mine.filter((x) => x.replied).length, ...group(mine) };
-  }).sort((a, b) => b.n - a.n);
+  const before = /^\d/.test(month) ? new Map(staff(inMonth(prevMonth(month))).map((p) => [p.code, p])) : new Map();
+  const people = staff(items).map((p) => ({ ...p, prev: before.get(p.code) ?? null }));
+  const avg = average(people), prevAvg = average([...before.values()]);
   const srcName = (x) => (x.job ? x.source || '(Chưa gán nguồn)' : 'Không có trong data');
   const sources = [...new Set(items.map(srcName))].map((source) => {
     const mine = items.filter((x) => srcName(x) === source);
     return { source, accepted: mine.filter((x) => x.accepted).length, replied: mine.filter((x) => x.replied).length, ...group(mine) };
   }).sort((a, b) => b.n - a.n);
-  return { items, shown, groups, people, sources, options, total: every.length, missing: items.filter((x) => !x.job) };
+  return { items, shown, groups, people, avg: avg && { ...avg, prev: prevAvg }, sources, months: monthly(every), options, total: items.length, missing: items.filter((x) => !x.job) };
 }

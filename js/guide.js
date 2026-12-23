@@ -44,6 +44,7 @@ const SECTIONS = [
   ] },
   { id: 'zalo', icon: '💬', title: 'Vận hành: Zalo & Hotline', body: [
     ['p', 'Theo dõi kết nối Zalo và cuộc gọi Hotline khu vực, đối chiếu theo Retailer ID với data nhân sự.'],
+    ['p', 'Mục Theo tháng kết bạn tổng hợp số kết bạn, đồng ý, phản hồi, impact từng tháng và biểu đồ kết bạn theo ngày. Ô Tháng ở đầu trang áp dụng cho cả tab; bảng Theo nhân sự so được với tháng liền trước; bấm tiêu đề cột để sắp xếp.'],
     ['ul', ['Quy trình 71QTKIOTVIET v1.9 (hiệu lực 01/12/2026) áp dụng cho tất cả tệp KH: khi Không nghe máy (2 cuộc Tổng đài) hoặc Số chặn quảng cáo/tổng đài (1 cuộc Tổng đài) chưa liên hệ được, gọi tối thiểu 1 cuộc Hotline di động (cách tối thiểu 60 phút), vẫn chưa nghe máy thì kết nối Zalo và theo dõi tối đa 3 ngày làm việc.', 'Chỉ dùng tài khoản Zalo đăng ký bằng hotline di động của khu vực (không dùng Zalo cá nhân) và ghi Mô tả trên Act đúng cú pháp Hotline di động / Zalo.', 'Bảng Zalo đối chiếu tình trạng kết bạn, phản hồi và tỉ lệ impact theo nguồn data, nhân sự và từng retailer.']],
   ] },
   { id: 'cinfo', icon: 'ℹ️', title: 'Vận hành: Customer Info', body: [

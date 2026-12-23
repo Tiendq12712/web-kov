@@ -748,10 +748,39 @@ await test('Zalo: đọc Sheet và đối chiếu retailer ID với data nhân s
   eq(a.people.map((p) => [p.code, p.n]), [['8455', 1], ['8474', 1]], 'thống kê theo nhân sự'); eq(a.sources.map((x) => [x.source, x.n, x.done]), [['OI', 2, 2], ['Không có trong data', 1, 0]], 'thống kê theo nguồn data');
   eq([z.sourceOf({ source: '(Chưa gán nguồn)', jobType: 'CSKH T15 - DVKH' }), z.sourceOf({ source: '(Chưa gán nguồn)', jobType: 'CSKH OI - DVKH' }), z.sourceOf({ source: 'NA', jobType: 'CSKH T15 - DVKH' })], ['T15', '(Chưa gán nguồn)', 'NA'], 'chưa gán nguồn + loại công việc T15 → nguồn T15');
   const f1 = z.analyzeZalo(zalo, detail, { accept: 'yes' }), f2 = z.analyzeZalo(zalo, detail, { person: '8455' }), f3 = z.analyzeZalo(zalo, detail, { impact: 'yes' });
-  eq([f1.shown.length, f1.total, f2.shown.map((x) => x.retailer), f3.shown.length, f1.groups[0].n], [2, 3, ['1'], 0, 3], 'bộ lọc Zalo chỉ lọc bảng từng retailer, thống kê vẫn tính đủ');
+  eq([f1.shown.length, f1.total, f2.shown.map((x) => x.retailer), f3.shown.length, f1.groups[0].n], [2, 3, ['1'], 0, 3], 'bộ lọc Zalo (trừ tháng) chỉ lọc bảng từng retailer, thống kê vẫn tính đủ');
   eq([z.analyzeZalo(zalo, detail, { q: 'b' }).shown.map((x) => x.retailer), z.analyzeZalo(zalo, detail, { q: '3' }).shown.map((x) => x.retailer), String(zv.zaloRowsView({ zalo, detail: { rows: detail } }, { filters: { q: 'a' } }).rows).includes('>A<')], [['2'], ['3'], true], 'tìm theo tên gian hàng hoặc Retailer ID, không phân biệt hoa thường');
   const out = String(zv.zaloView({ zalo, detail: { rows: detail } }, { names: new Map(), manager: true }));
   eq(out.includes('Impact là gì') && out.includes('Từng retailer'), true, 'tab hiện giải thích impact và bảng từng retailer');
+});
+
+await test('Zalo: gom theo tháng, ngày kết bạn; lọc tháng và sắp xếp cột', async () => {
+  const z = await import(`${root}js/zalo.js`), zv = await import(`${root}js/views/zalo.js`);
+  const today = new Date(2027, 0, 10);
+  eq([z.isoDay('6/11', today), z.isoDay('5/1', today), z.isoDay('6/11/2025', today), z.isoDay('31/2', today), z.isoDay('', today)], ['2026-11-06', '2027-01-05', '2025-11-06', '', ''], 'đọc ngày, suy năm khi thiếu');
+  const row = (retailer, date, replied) => ({ retailer, name: retailer, date, last: date, accepted: true, replied });
+  const zalo = [row('1', '6/11', true), row('2', '6/11', false), row('3', '2/12', true), row('4', '', false)];
+  const a = z.analyzeZalo(zalo, [], {}, today);
+  eq(a.months.map((m) => [m.month, m.n, m.replied, m.active]), [['2026-12', 1, 1, 1], ['2026-11', 2, 1, 1], ['none', 1, 0, 0]], 'số liệu theo tháng, chưa ghi ngày xếp cuối');
+  eq([a.months[1].days.length, a.months[1].days[5].n], [30, 2], 'đủ mọi ngày trong tháng');
+  eq(z.analyzeZalo(zalo, [], { month: '2026-11' }, today).shown.map((x) => x.retailer), ['1', '2'], 'lọc theo tháng kết bạn');
+  const job = (retailer, ts) => ({ retailer, handler: '7 - An - CS', status: 'Đã làm', contact: '', impact: retailer === '3', createdTs: ts });
+  const dec = z.analyzeZalo(zalo, [job('1', 1), job('2', 1), job('3', 1)], { month: '2026-12' }, today), p = dec.people[0];
+  eq([dec.total, dec.groups[0].n, p.n, p.replyRate, p.impactRate, p.prev.n, p.prev.replyRate, p.perDay], [1, 1, 1, 1, 1, 2, 0.5, 1], 'tháng áp cho mọi số liệu, nhân sự so với tháng trước');
+  const two = z.analyzeZalo(zalo, [job('1', 1), { ...job('2', 1), handler: '8 - Bình - CS' }], { month: '2026-11' }, today).avg;
+  eq([two.n, two.total.n, two.replyRate, two.done], [1, 2, 0.5, 1], 'hàng trung bình: số chia đều theo người, tỷ lệ trên tổng');
+  const out = String(zv.zaloView({ zalo, detail: { rows: [] } }, { filters: {} }));
+  eq(out.includes('Theo tháng kết bạn') && out.includes('id="zalo-month"') && out.includes('data-table sortable'), true, 'tab hiện số liệu tháng, chọn ngày và bảng sắp xếp được');
+});
+
+await test('Zalo: cuộc gọi hotline lọc theo tháng, biểu đồ số cuộc và talktime theo ngày', async () => {
+  const zv = await import(`${root}js/views/zalo.js`);
+  const call = (day, talk) => ({ day, talk, region: 'HCM', net: 'Viettel' });
+  const zalo = Object.assign([], { hotline: { calls: [call('2026-11-30', 60), call('2026-12-01', 120), call('2026-12-01', 60)], totals: {} } });
+  const view = (month) => { const host = document.createElement('div'); host.innerHTML = String(zv.zaloView({ zalo, detail: { rows: [] } }, { month })); return host; };
+  const now = view(''), old = view('2026-11');
+  eq([now.querySelector('#zalo-month').value, now.querySelector('tfoot td.num').textContent, old.querySelector('tfoot td.num').textContent], ['2026-12', '2', '1'], 'mặc định tháng mới nhất, đổi tháng đổi số liệu');
+  eq([now.querySelectorAll('.charts svg').length, Boolean(now.querySelector('details .connect-table'))], [2, true], 'hai biểu đồ theo ngày, bảng chi tiết thu gọn');
 });
 
 await test('Gợi ý chia data: Booking, FnB lỗi chia riêng, phần còn lại san bằng theo tồn và level', async () => {

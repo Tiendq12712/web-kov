@@ -1061,6 +1061,7 @@ details.timesheet > summary { display: flex; align-items: center; gap: 10px; }
 small.talk-ok { color: var(--good); font-weight: 700; } small.talk-bad { color: var(--bad); font-weight: 700; }
 .swatch.s5, .stack__seg.s5 { background: #ef6a6a; } .swatch.s6, .stack__seg.s6 { background: #a78bfa; }
 .donut__arc.s5 { stroke: #ef6a6a; } .donut__arc.s6 { stroke: #a78bfa; }
+.chart rect.s4 { fill: var(--c4); } .chart rect.s5 { fill: #ef6a6a; } .chart rect.s6 { fill: #a78bfa; }   /* cột thiếu màu sẽ bị tô đen */
 .chart text.val { fill: var(--text); font-size: 10.5px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 
 /* Biểu đồ bấm để phóng to */

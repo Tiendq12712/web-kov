@@ -254,7 +254,7 @@ function currentPage() {
   if (state.tab === 'callctl' && hasScores()) return { view: lazyTab(state.callctl, 'callctl', loadScores, (d) => callScoreView(d, state.callctl, { manager: state.me.role !== 'member', code: myCode(), names: kpiNames() })), title: 'Kiểm soát call' };
   if (state.tab === 'control' && hasDetail()) return { view: lazyTab(state.segmentM, 'control', (m) => loadDetailFor([m]), (d) => withQuality('control', d, controlView(d, state.control, { manager: state.me.role !== 'member', code: myCode(), names: kpiNames(), month: state.month }))), title: 'Kiểm soát' };
   if (state.tab === 'addondetail' && hasDetail()) return { view: lazyTab(state.segmentM, 'addondetail', (m) => loadDetailFor([m]), (d) => addonDetailView(d, state.addonD, { manager: state.me.role !== 'member', code: myCode(), names: kpiNames(), month: state.month, members: state.data.teams.flatMap((t) => t.members) })), title: 'Chi tiết Add-on' };
-  if (state.tab === 'zalo' && hasZalo() && hasDetail()) return { view: lazyTab(state.zalo, 'zalo', () => Promise.all([loadZalo(), loadDetail()]).then(([zalo, detail]) => ({ zalo, detail })), (d) => zaloView(d, { names: kpiNames(), manager: state.me.role !== 'member', filters: state.zalo.f })), title: 'Zalo & Hotline' };
+  if (state.tab === 'zalo' && hasZalo() && hasDetail()) return { view: lazyTab(state.zalo, 'zalo', () => Promise.all([loadZalo(), loadDetail()]).then(([zalo, detail]) => ({ zalo, detail })), (d) => zaloView(d, { names: kpiNames(), manager: state.me.role !== 'member', filters: state.zalo.f, month: state.zalo.month })), title: 'Zalo & Hotline' };
   if (state.tab === 'addon' && hasAddons()) return { view: lazyTab(state.addons, 'addon', loadAddons, (d) => addonView(d, state.addons, { manager: state.me.role !== 'member', code: myCode(), names: kpiNames() })), title: 'Add-on' };
   if (state.tab === 'segment' && state.me.role !== 'member' && hasDetail()) return { view: lazyTab(state.segment, 'segment', loadDetail, (data) => withQuality('segment', data, segmentView(data, state.segment))), title: 'Phân tích tệp data' };
   if (state.tab === 'connect' && state.me.role !== 'member') {
@@ -486,8 +486,9 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.id === 'zalo-q' && state.zalo.data) {   // chỉ vẽ lại thân bảng để giữ con trỏ gõ
     state.zalo.f = { ...state.zalo.f, q: e.target.value };
-    const part = zaloRowsView(state.zalo.data, { names: kpiNames(), filters: state.zalo.f });
+    const part = zaloRowsView(state.zalo.data, { names: kpiNames(), filters: state.zalo.f, month: state.zalo.month });
     mount($('zalo-rows'), part.rows);
+    applyTableSorts($('view'));   // giữ cách sắp xếp đang chọn sau khi vẽ lại thân bảng
     $('zalo-count').textContent = part.count;
     return;
   }
@@ -551,6 +552,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'ctl-rule') { state.control.rule = e.target.value; return renderView(); }
   if (e.target.id === 'ad-person' || e.target.id === 'ad-person2') { sharePerson(e.target.value); return renderView(); }
+  if (e.target.id === 'zalo-month') { state.zalo.month = e.target.value; return renderView(); }
   if (e.target.dataset?.zf) { state.zalo.f = { ...state.zalo.f, [e.target.dataset.zf]: e.target.value }; return renderView(); }
   if (e.target.id === 'ad-type' || e.target.id === 'ad-type2') { state.addonD.type = e.target.value; return renderView(); }
   if (e.target.id === 'ctl-person') { sharePerson(e.target.value); return renderView(); }

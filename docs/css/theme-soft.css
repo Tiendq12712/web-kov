@@ -101,6 +101,7 @@
 :root[data-theme="soft"] .donut__arc.s1, :root[data-theme="soft"] .donut__arc.s2, :root[data-theme="soft"] .donut__arc.s3 { filter: drop-shadow(0 2px 2px rgb(var(--shade) / .14)); }
 :root[data-theme="soft"] .swatch.s5, :root[data-theme="soft"] .stack__seg.s5 { background-color: var(--c5); } :root[data-theme="soft"] .donut__arc.s5 { stroke: var(--c5); }
 :root[data-theme="soft"] .swatch.s6, :root[data-theme="soft"] .stack__seg.s6 { background-color: var(--c6); } :root[data-theme="soft"] .donut__arc.s6 { stroke: var(--c6); }
+:root[data-theme="soft"] .chart rect.s5 { fill: var(--c5); } :root[data-theme="soft"] .chart rect.s6 { fill: var(--c6); rx: 5px; }
 :root[data-theme="soft"] .chart .line.s1, :root[data-theme="soft"] .chart .line.s2, :root[data-theme="soft"] .chart .line.s3 { filter: drop-shadow(0 3px 3px rgb(var(--shade) / .14)); }
 :root[data-theme="soft"] .stack__seg { background-image: linear-gradient(180deg, rgb(255 255 255 / .38), rgb(255 255 255 / 0) 65%); }
 
