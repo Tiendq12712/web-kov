@@ -978,6 +978,17 @@ await test('Kiểm soát quy trình v1.9: Không nghe máy, Chặn tổng đài,
   eq([sm.m.seg.failCount, sm.contactMix.some((c) => c.name === 'Số chặn quảng cáo/tổng đài' && c.seg === 1)], [1, true], 'segment tính Số chặn quảng cáo/tổng đài');
 });
 
+const noel = await import(`${root}js/noel.js`);
+await test('Noel: bật từ 01/12 đến hết 01/01, chỉ chèn một lần', () => {
+  eq([[2026, 10, 30], [2026, 11, 1], [2026, 11, 31], [2027, 0, 1], [2027, 0, 2]].map((d) => noel.inSeason(new Date(...d))), [false, true, true, true, false]);
+  const doc = document.implementation.createHTMLDocument('');
+  doc.body.innerHTML = '<div class="topbar__actions"></div>';
+  noel.startNoel(new Date(2027, 0, 2), doc);
+  eq(doc.querySelectorAll('.noel-snow, .noel-tree, .noel-santa').length, 0, 'ngoài mùa không chèn gì');
+  noel.startNoel(new Date(2026, 11, 24), doc); noel.startNoel(new Date(2026, 11, 24), doc);
+  eq([doc.querySelectorAll('.noel-snow i').length, doc.querySelectorAll('.noel-tree').length, doc.querySelectorAll('.noel-santa').length], [60, 1, 1]);
+});
+
 const pass = !fails.length;
 document.getElementById('out').textContent = `${lines.join('\n')}\n\n${pass ? 'TẤT CẢ ĐẠT' : `CÓ ${fails.length} LỖI`} (${lines.length} kiểm tra)`;
 document.documentElement.dataset.result = pass ? 'PASS' : 'FAIL';

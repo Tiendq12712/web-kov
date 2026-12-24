@@ -58,6 +58,7 @@ import { startTour, tourSeen } from './tour.js';
 import { openGuide } from './guide.js';
 import { decorateTables, handleExportClick } from './export.js';
 import { initTips } from './tip.js';
+import { startNoel } from './noel.js';
 import { initZoom } from './zoom.js';
 import './mobileShell.js';
 import { applyTableSorts } from './tableSort.js';
@@ -422,6 +423,7 @@ const exportObserver = new MutationObserver(() => {
   setTimeout(() => { exportQueued = false; decorateTables(els.view); decorateTables(els.detail); }, 60);
 });
 initTips();
+startNoel();
 initZoom();
 exportObserver.observe(els.view, { childList: true, subtree: true });
 exportObserver.observe(els.detail, { childList: true, subtree: true });
