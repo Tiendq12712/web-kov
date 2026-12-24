@@ -23,7 +23,8 @@ export function metrics(rows) {
     connRate: ratio(conn, contacted.length), noAnswerRate: ratio(by('Không nghe máy'), contacted.length),
     impact: done.filter((r) => r.impact).length, impactRate: ratio(done.filter((r) => r.impact).length, done.length),
     connNoImpact: contacted.filter((r) => r.contact === 'Kết nối thành công' && !r.impact).length,
-    addRows: contacted.filter((r) => r.add?.length).length, addRate: ratio(contacted.filter((r) => r.add?.length && r.contact === 'Kết nối thành công').length, conn),
+    // Tỉ lệ add-on tính trên data có impact: số data có impact và có add-on / số data có impact.
+    addRows: contacted.filter((r) => r.add?.length).length, addRate: ratio(done.filter((r) => r.impact && r.add?.length).length, done.filter((r) => r.impact).length),
   };
 }
 
@@ -43,10 +44,10 @@ export function analyzeJobTypes(rows, { month = 'all', product = 'all', code = n
   const doneSel = selRows.filter((r) => r.status === 'Đã làm');
   const taskMap = new Map();
   for (const r of doneSel) for (const t of r.tasks) {   // data chưa ghi công việc hỗ trợ thì chưa có impact nên không liệt kê
-    const x = taskMap.get(t) ?? taskMap.set(t, { task: t, n: 0, contacted: 0, conn: 0, impact: 0, add: 0 }).get(t);
-    x.n += 1; x.contacted += r.contact ? 1 : 0; x.conn += r.contact === 'Kết nối thành công' ? 1 : 0; x.impact += r.impact ? 1 : 0; x.add += r.add?.length ? 1 : 0;
+    const x = taskMap.get(t) ?? taskMap.set(t, { task: t, n: 0, contacted: 0, conn: 0, impact: 0, add: 0, impactAdd: 0 }).get(t);
+    x.n += 1; x.contacted += r.contact ? 1 : 0; x.conn += r.contact === 'Kết nối thành công' ? 1 : 0; x.impact += r.impact ? 1 : 0; x.add += r.add?.length ? 1 : 0; x.impactAdd += r.impact && r.add?.length ? 1 : 0;
   }
-  const tasks = [...taskMap.values()].map((x) => ({ ...x, share: ratio(x.n, doneSel.length), connRate: ratio(x.conn, x.contacted), impactRate: ratio(x.impact, x.n), addRate: ratio(x.add, x.n) })).sort((a, b) => b.n - a.n);
+  const tasks = [...taskMap.values()].map((x) => ({ ...x, share: ratio(x.n, doneSel.length), connRate: ratio(x.conn, x.contacted), impactRate: ratio(x.impact, x.n), addRate: ratio(x.impactAdd, x.impact) })).sort((a, b) => b.n - a.n);
   const people = new Map();
   for (const r of selRows) { const k = codeOf(r.handler) || '(pool)'; (people.get(k) ?? people.set(k, { code: codeOf(r.handler), name: nameOf(r.handler), rows: [] }).get(k)).rows.push(r); }
   const byPerson = [...people.values()].map((p) => ({ code: p.code, name: p.name, ...metrics(p.rows) })).sort((a, b) => (b.noAnswerRate ?? 0) - (a.noAnswerRate ?? 0) || b.contacted - a.contacted);

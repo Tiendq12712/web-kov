@@ -324,11 +324,17 @@ function renderView() {
   baseTitle = monthly ? `${page.title} · ${monthLabel(state.month)} · Report SC ONLINE` : `${page.title} · Report SC ONLINE`;
   applyTitle();
   writeHash();
-  playIntro(els.view, `${state.tab}|${state.month}`);
+  playIntro(els.view, introKey());
 }
 
 /** Chạy lại hiệu ứng mở trang (giao diện Nổi khối): sau màn hình chờ hoặc thẻ chào mừng. */
-function replayIntro() { resetIntro(); playIntro(els.view, `${state.tab}|${state.month}`); }
+function replayIntro() { resetIntro(); playIntro(els.view, introKey()); }
+
+/** Khi khóa này đổi thì hiệu ứng mở trang chạy lại. Chất lượng kết nối có bộ lọc riêng (kiểu xem, tháng, ngưỡng) nên tính cả vào. */
+function introKey() {
+  const c = state.connect;
+  return `${state.tab}|${state.month}${state.tab === 'connect' ? `|${[c.view, c.month, c.shortSec, c.longSec, c.region, c.rhythmPerson].join('|')}` : ''}`;
+}
 
 async function setMonth(ym, { boot = false } = {}) {
   state.month = ym;

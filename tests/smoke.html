@@ -426,6 +426,13 @@ await test('Theo loại công việc: nhóm T15/OI, ngành hàng, tỉ lệ khô
   eq(a.tasks.map((t) => t.task), ['Tư vấn tính năng'], 'không liệt kê data chưa ghi công việc'); eq(a.tasks[0].impactRate, 1); eq(a.byJob.length, 2);
 });
 
+await test('Theo loại công việc: tỉ lệ add-on tính trên data có impact', () => {
+  const mk = (impact, add) => ({ month: '2026-12', jobType: 'CSKH T15 - DVKH', product: 'FnB', status: 'Đã làm', contact: 'Kết nối thành công', impact, add, handler: '1001 - An - CS', tasks: ['Tư vấn tính năng'] });
+  const rows = [mk(true, ['X']), mk(true, []), mk(false, ['X']), mk(false, [])];
+  const a = jt.analyzeJobTypes(rows, { month: '2026-12' });
+  eq([a.total.addRate, a.byJob[0].addRate, a.tasks[0].addRate, jt.metrics([mk(false, ['X'])]).addRate], [0.5, 0.5, 0.5, null], '1 data có add-on trên 2 data có impact; không có impact thì để trống');
+});
+
 const ls = await import(`${root}js/listen.js`);
 await test('Nghe lại call: chọn data kết nối nhưng không impact và xếp mức ưu tiên', () => {
   const mk = (retailer, desc, o = {}) => ({ month: '2026-10', jobType: 'CSKH T15 - DVKH', status: 'Đã làm', contact: 'Kết nối thành công', impact: false, handler: '1001 - An - CS', retailer, desc, satisfaction: 0, modifiedTs: 1, calls: 1, ...o });
