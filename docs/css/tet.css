@@ -45,7 +45,9 @@
 /* Chậu mai / bình đào cuối menu bên: chỉ khi có menu bên và màn hình đủ cao */
 .tet-tree { display: none; }
 @media screen and (min-width: 901px) and (min-height: 740px) {
-  .tet-tree { display: block; flex: none; align-self: center; width: 64px; height: auto; margin: -6px 0 -8px; }
+  .tet-tree { display: block; flex: none; align-self: center; width: 64px; margin: -6px 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; transition: scale .15s; }
+  .tet-tree img { display: block; width: 100%; height: auto; }
+  .tet-tree:hover { scale: 1.12; }
   :root[data-nav="mini"] .tet-tree { width: 44px; }
 }
 

@@ -1013,7 +1013,12 @@ await test('Tết: bật từ 25/12/2026 đến hết Rằm 20/02/2027, chỉ ch
   tet.startTet(new Date(2026, 11, 1), doc);
   eq(doc.querySelectorAll('.tet-petals, .tet-tree, .tet-branch, .tet-en').length, 0, 'ngoài mùa không chèn gì');
   tet.startTet(new Date(2027, 0, 20), doc); tet.startTet(new Date(2027, 0, 20), doc);
-  eq(['.tet-petals i', '.tet-tree', '.tet-branch', '.tet-en'].map((s) => doc.querySelectorAll(s).length), [20, 2, 2, 1]);
+  eq(['.tet-petals i', '.tet-tree', '.tet-branch', '.tet-en'].map((s) => doc.querySelectorAll(s).length), [20, 1, 2, 1]);
+  const item = doc.createElement('button');
+  let clicks = 0;
+  item.id = 'pink-tone'; item.addEventListener('click', () => { clicks += 1; }); doc.body.append(item);
+  doc.querySelector('.tet-tree').click();
+  eq(clicks, 1, 'bấm chậu hoa là đổi tông');
 });
 
 const pass = !fails.length;

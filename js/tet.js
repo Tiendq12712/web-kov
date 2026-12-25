@@ -34,11 +34,22 @@ function image(doc, className, src) {
   return img;
 }
 
+/** Chậu mai / bình đào cuối menu là nút đổi tông (bấm hộ mục đổi giao diện trong menu tài khoản). */
+function treeButton(doc) {
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'tet-tree';
+  btn.title = 'Đổi giao diện hoa mai / hoa đào';
+  btn.setAttribute('aria-label', btn.title);
+  btn.append(image(doc, 'tet-mai', 'icons/tet-mai-pot.svg'), image(doc, 'tet-dao', 'icons/tet-dao-vase.svg'));
+  btn.addEventListener('click', (e) => { e.stopPropagation(); doc.getElementById('pink-tone')?.click(); });
+  return btn;
+}
+
 export function startTet(today = new Date(), doc = document) {
   if (!inSeason(today) || doc.documentElement.dataset.tet) return;
   doc.documentElement.dataset.tet = 'on';
   // Có sẵn hình của cả hai tông, CSS chỉ hiện hình đúng với tông đang chọn.
   doc.body.append(petals(doc), image(doc, 'tet-branch tet-mai', 'icons/tet-mai-branch.svg'), image(doc, 'tet-branch tet-dao', 'icons/tet-dao-branch.svg'), image(doc, 'tet-en', 'icons/tet-en.svg'));
-  const actions = doc.querySelector('.topbar__actions');
-  actions?.before(image(doc, 'tet-tree tet-mai', 'icons/tet-mai-pot.svg'), image(doc, 'tet-tree tet-dao', 'icons/tet-dao-vase.svg'));
+  doc.querySelector('.topbar__actions')?.before(treeButton(doc));
 }
