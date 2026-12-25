@@ -39,6 +39,12 @@ export function analyzeJobTypes(rows, { month = 'all', product = 'all', code = n
   // Không nghe máy theo ngành hàng (dùng toàn bộ ngành, không lọc product) để so sánh loại công việc × ngành.
   const matrixJobs = [...new Set(base.map((r) => jobKey(r.jobType)))].sort((a, b) => base.filter((r) => jobKey(r.jobType) === b).length - base.filter((r) => jobKey(r.jobType) === a).length);
   const matrix = matrixJobs.map((j) => ({ job: j, cells: Object.fromEntries(industries.map((ind) => [ind, metrics(base.filter((r) => jobKey(r.jobType) === j && industryOf(r.product) === ind))])) }));
+  // Theo ngành hàng (Retail, FnB, Booking…), mỗi ngành tách tiếp theo loại công việc; cũng không lọc product.
+  const rank = (i) => (['Retail', 'FnB', 'Booking'].indexOf(i) + 1) || 9;
+  const byIndustry = [...industries].sort((a, b) => rank(a) - rank(b)).map((industry) => {
+    const list = base.filter((r) => industryOf(r.product) === industry);
+    return { industry, ...metrics(list), jobs: matrixJobs.map((j) => ({ job: j, ...metrics(list.filter((r) => jobKey(r.jobType) === j)) })).filter((x) => x.n) };
+  });
   const sel = job && jobs.includes(job) ? job : jobs[0] ?? null;
   const selRows = sel ? rowsOf(sel) : [];
   const doneSel = selRows.filter((r) => r.status === 'Đã làm');
@@ -51,7 +57,7 @@ export function analyzeJobTypes(rows, { month = 'all', product = 'all', code = n
   const people = new Map();
   for (const r of selRows) { const k = codeOf(r.handler) || '(pool)'; (people.get(k) ?? people.set(k, { code: codeOf(r.handler), name: nameOf(r.handler), rows: [] }).get(k)).rows.push(r); }
   const byPerson = [...people.values()].map((p) => ({ code: p.code, name: p.name, ...metrics(p.rows) })).sort((a, b) => (b.noAnswerRate ?? 0) - (a.noAnswerRate ?? 0) || b.contacted - a.contacted);
-  return { total, byJob, matrix, industries, jobs, sel, tasks, doneSel: doneSel.length, byPerson, months: [...new Set(rows.map((r) => r.month).filter(Boolean))].sort(), allIndustries: industries, nSum: sum(byJob.map((j) => j.n)) };
+  return { total, byJob, byIndustry, matrix, industries, jobs, sel, tasks, doneSel: doneSel.length, byPerson, months: [...new Set(rows.map((r) => r.month).filter(Boolean))].sort(), allIndustries: industries, nSum: sum(byJob.map((j) => j.n)) };
 }
 
 /** Impact qua từng tháng: cả đội và từng loại công việc (impact = data có "KH SC tác động" / data đã làm của tháng đó). */

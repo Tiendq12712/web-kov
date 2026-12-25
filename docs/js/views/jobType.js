@@ -100,6 +100,11 @@ export function jobTypeView(data, ui, { names }) {
       <tbody>${a.byJob.map((j) => row(`CSKH ${j.job}`, j))}</tbody>
       <tfoot><tr class="static avg-row"><td class="sticky-col"><strong>Tổng</strong></td><td class="right num">${num(a.total.n)}</td><td class="right num">${num(a.total.done)}</td><td class="right num">${num(a.total.contacted)}</td><td class="right num">${num(a.total.conn)}</td><td class="right num">${p1(a.total.connRate)}</td><td class="right num">${num(a.total.noAnswer)}</td><td class="right">${noAns(a.total.noAnswerRate)}</td><td class="right num">${num(a.total.offline + a.total.later + a.total.wrong + a.total.blocked)}</td><td class="right num">${p1(a.total.impactRate)}</td><td class="right num">${num(a.total.connNoImpact)}</td><td class="right num">${p1(a.total.addRate)}</td></tr></tfoot>
     </table></div>
+    <div class="toolbar"><h2 class="section-title">Thống kê theo ngành hàng</h2><p class="muted">Dòng đậm là tổng của ngành, các dòng ↳ bên dưới tách theo loại công việc. Không phụ thuộc bộ lọc ngành hàng ở trên.</p></div>
+    <div class="table-wrap"><table class="connect-table">
+      <thead><tr><th scope="col" class="sticky-col">Ngành hàng / loại công việc</th>${HEAD}</tr></thead>
+      <tbody>${a.byIndustry.map((g) => html`${row(g.industry, g, true)}${g.jobs.map((j) => row(html`<span class="muted">↳</span> CSKH ${j.job}`, j))}`)}</tbody>
+    </table></div>
     <div class="toolbar"><h2 class="section-title">Không nghe máy theo ngành hàng</h2><p class="muted">Mỗi ô: % không nghe máy (số data không nghe máy / số data đã liên hệ). Không phụ thuộc bộ lọc ngành hàng ở trên.</p></div>
     <div class="table-wrap"><table class="connect-table">
       <thead><tr><th scope="col" class="sticky-col">Loại công việc</th>${first.industries.map((i) => html`<th scope="col" class="right">${i}</th>`)}</tr></thead>

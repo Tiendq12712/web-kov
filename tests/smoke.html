@@ -426,6 +426,12 @@ await test('Theo loại công việc: nhóm T15/OI, ngành hàng, tỉ lệ khô
   eq(a.tasks.map((t) => t.task), ['Tư vấn tính năng'], 'không liệt kê data chưa ghi công việc'); eq(a.tasks[0].impactRate, 1); eq(a.byJob.length, 2);
 });
 
+await test('Theo loại công việc: thống kê theo ngành hàng, không phụ thuộc bộ lọc ngành', () => {
+  const mk = (job, product, impact) => ({ month: '2026-12', jobType: job, product, status: 'Đã làm', contact: 'Kết nối thành công', impact, add: [], handler: '1001 - An - CS', tasks: [] });
+  const rows = [mk('CSKH T15 - DVKH', 'Retail', true), mk('CSKH NA - DVKH', 'Retail', false), mk('CSKH T15 - DVKH', 'Fnb', true), mk('CSKH T15 - DVKH', 'Booking', false)];
+  const a = jt.analyzeJobTypes(rows, { month: '2026-12', product: 'FnB' });
+  eq(a.byIndustry.map((g) => [g.industry, g.n, g.impactRate, g.jobs.map((j) => j.job)]), [['Retail', 2, 0.5, ['T15', 'NA']], ['FnB', 1, 1, ['T15']], ['Booking', 1, 0, ['T15']]]);
+});
 await test('Theo loại công việc: tỉ lệ add-on tính trên data có impact', () => {
   const mk = (impact, add) => ({ month: '2026-12', jobType: 'CSKH T15 - DVKH', product: 'FnB', status: 'Đã làm', contact: 'Kết nối thành công', impact, add, handler: '1001 - An - CS', tasks: ['Tư vấn tính năng'] });
   const rows = [mk(true, ['X']), mk(true, []), mk(false, ['X']), mk(false, [])];
