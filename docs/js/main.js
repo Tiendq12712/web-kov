@@ -635,7 +635,9 @@ function setTone(pink) {
   if (pink) document.documentElement.dataset.tone = 'pink'; else delete document.documentElement.dataset.tone;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pink ? '#9e406a' : '#2f231d');
   $('pink-tone').setAttribute('aria-checked', String(pink));
-  $('pink-tone').textContent = pink ? '🤎 Về giao diện nâu kem' : '🌸 Giao diện tông hồng';
+  // Mùa Tết hai tông mang tên hoa; ngoài mùa là tên màu.
+  const [toPink, toDefault] = tetSeason(new Date()) ? ['🌸 Giao diện Hoa đào', '🌼 Về giao diện Hoa mai'] : ['🌸 Giao diện tông hồng', '🤎 Về giao diện nâu kem'];
+  $('pink-tone').textContent = pink ? toDefault : toPink;
 }
 setTone(document.documentElement.dataset.tone === 'pink');
 $('pink-tone').addEventListener('click', () => {
