@@ -1,0 +1,62 @@
+/* Giao diện Tết: chỉ có tác dụng khi js/tet.js gắn data-tet="on". Tông mặc định là hoa mai, tông hồng là hoa đào. */
+
+/* Màu: hoa mai (vàng kem, menu đỏ nâu) */
+:root[data-theme="soft"][data-tet] {
+  --bg: #f7ebc9; --surface: #fffaf0; --surface-2: #f8eed3; --border: #eeddae;
+  --body-top: #fbf3dc; --body-bottom: #f1dfae; --card-top: #fffdf7; --card-bottom: #fdf5e0; --paper: #fffcf4; --well: #f6e9c6; --hover: #fbf0d2; --track: #f2e6c4;
+  --ink: #5a1712; --ink-2: #74241a; --btn: #6e1f16; --btn-top: #93301f; --btn-bottom: #681a12; --ghost: #f8ebc8; --pill: #f7c531;
+  --nav-text: #fbeee6; --nav-dim: #e6bfae; --shade: 120 74 20; --shade-deep: 60 14 8;
+}
+/* Màu: hoa đào (hồng phấn, menu đỏ mận) */
+:root[data-theme="soft"][data-tone="pink"][data-tet] {
+  --bg: #fbe6ec; --surface: #fffafb; --surface-2: #fdeef2; --border: #f5d5df;
+  --body-top: #fdf0f3; --body-bottom: #f5d3dd; --card-top: #fffdfd; --card-bottom: #fef3f6; --paper: #fffcfd; --well: #fbe7ed; --hover: #fdf0f4; --track: #f7e4ea;
+  --ink: #6e1d3b; --ink-2: #8f2f54; --btn: #9c1f4b; --btn-top: #b93865; --btn-bottom: #8c1c44; --ghost: #fbe8ee; --pill: #f9d3df;
+  --nav-text: #fff0f5; --nav-dim: #f4c3d3; --shade: 150 40 80; --shade-deep: 80 10 36;
+}
+
+/* Chỉ hiện hình đúng tông */
+:root:not([data-tone="pink"]) .tet-dao, :root[data-tone="pink"] .tet-mai { display: none !important; }
+
+/* Cánh hoa rơi */
+.tet-petals { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: none; }
+.tet-petals i { position: absolute; top: -16px; background: #f7c531; border-radius: 80% 10% 70% 45%; box-shadow: 0 0 2px rgb(160 90 0 / .45);
+  animation-name: tet-fall, tet-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite; animation-direction: normal, alternate; }
+:root[data-tone="pink"] .tet-petals i { background: #f29ab7; box-shadow: 0 0 2px rgb(160 30 80 / .45); }
+@keyframes tet-fall { from { translate: 0 0; rotate: 0deg; } to { translate: 0 calc(100vh + 32px); rotate: 360deg; } }
+@keyframes tet-sway { from { transform: translateX(calc(var(--sway) * -1)); } to { transform: translateX(var(--sway)); } }
+
+/* Cành hoa góc trên bên phải */
+.tet-branch { position: fixed; top: -8px; right: 0; width: 140px; z-index: 89; pointer-events: none; }
+
+/* Đàn én: bay ngang khoảng 10 giây, nghỉ khoảng 35 giây rồi bay tiếp */
+.tet-en { position: fixed; top: 10vh; left: 0; width: 150px; z-index: 91; pointer-events: none; translate: -180px 0; animation: tet-fly 45s linear 3s infinite; }
+@keyframes tet-fly {
+  0% { translate: -180px 40px; } 6% { translate: 25vw 0; } 11% { translate: 50vw 26px; } 16% { translate: 75vw -8px; }
+  22%, 100% { translate: calc(100vw + 40px) 10px; }
+}
+
+@media screen and (max-width: 600px) { .tet-branch { width: 88px; } .tet-en { width: 100px; } }
+
+/* Bao lì xì trên logo */
+:root[data-tet] .brand { position: relative; }
+:root[data-tet] .brand::before { content: ""; position: absolute; left: -6px; top: 50%; width: 17px; height: 22px; margin-top: -24px; background: url(../icons/tet-lixi.svg) center / contain no-repeat; rotate: -20deg; pointer-events: none; z-index: 1; }
+
+/* Chậu mai / bình đào cuối menu bên: chỉ khi có menu bên và màn hình đủ cao */
+.tet-tree { display: none; }
+@media screen and (min-width: 901px) and (min-height: 740px) {
+  .tet-tree { display: block; flex: none; align-self: center; width: 64px; height: auto; margin: -6px 0 -8px; }
+  :root[data-nav="mini"] .tet-tree { width: 44px; }
+}
+
+/* Một bông hoa ở góc thẻ số liệu */
+:root[data-tet] .card { position: relative; }
+:root[data-tet] .card::after { content: ""; position: absolute; top: 3px; right: 4px; width: 16px; height: 16px; background: url(../icons/tet-mai-flower.svg) center / contain no-repeat; pointer-events: none; }
+:root[data-tet][data-tone="pink"] .card::after { background-image: url(../icons/tet-dao-flower.svg); }
+
+/* Menu bên, thanh dưới trên điện thoại: mục đang chọn tô màu hoa */
+:root:root[data-theme="soft"][data-tet] .topbar__inner .tabs .tab[aria-current="page"],
+:root:root[data-theme="soft"][data-tet] .bottom-nav__item[aria-current="page"] .bottom-nav__icon { background: var(--pill); color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { .tet-petals, .tet-en { display: none; } }
+@media print { .tet-petals, .tet-en, .tet-branch, .tet-tree, :root[data-tet] .brand::before, :root[data-tet] .card::after { display: none !important; } }

@@ -1005,6 +1005,17 @@ await test('Noel: bật từ 01/12 đến hết 01/01, chỉ chèn một lần',
   eq([doc.querySelectorAll('.noel-snow i').length, doc.querySelectorAll('.noel-tree').length, doc.querySelectorAll('.noel-santa').length], [60, 1, 1]);
 });
 
+const tet = await import(`${root}js/tet.js`);
+await test('Tết: bật từ 25/12/2026 đến hết Rằm 20/02/2027, chỉ chèn một lần', () => {
+  eq([[2026, 11, 24], [2026, 11, 25], [2027, 1, 20], [2027, 1, 21]].map((d) => tet.inSeason(new Date(...d))), [false, true, true, false]);
+  const doc = document.implementation.createHTMLDocument('');
+  doc.body.innerHTML = '<div class="topbar__actions"></div>';
+  tet.startTet(new Date(2026, 11, 1), doc);
+  eq(doc.querySelectorAll('.tet-petals, .tet-tree, .tet-branch, .tet-en').length, 0, 'ngoài mùa không chèn gì');
+  tet.startTet(new Date(2027, 0, 20), doc); tet.startTet(new Date(2027, 0, 20), doc);
+  eq(['.tet-petals i', '.tet-tree', '.tet-branch', '.tet-en'].map((s) => doc.querySelectorAll(s).length), [20, 2, 2, 1]);
+});
+
 const pass = !fails.length;
 document.getElementById('out').textContent = `${lines.join('\n')}\n\n${pass ? 'TẤT CẢ ĐẠT' : `CÓ ${fails.length} LỖI`} (${lines.length} kiểm tra)`;
 document.documentElement.dataset.result = pass ? 'PASS' : 'FAIL';

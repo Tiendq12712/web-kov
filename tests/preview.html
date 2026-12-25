@@ -17,6 +17,8 @@ else {
   const app = await bootApp({ root, email, configId: CONFIG.configSheet });
   document.querySelector('iframe').style.cssText = 'width:100%;height:100%';
   await app.open(q.get('tab') || 'overview');
+  // ?tet=1: xem trước giao diện Tết khi chưa tới mùa
+  if (q.has('tet')) { app.doc.querySelectorAll('.noel-snow, .noel-santa, .noel-tree').forEach((e) => e.remove()); delete app.doc.documentElement.dataset.noel; (await import(`${root}js/tet.js`)).startTet(new Date(2027, 0, 20), app.doc); }
   // đóng hướng dẫn lần đầu và thẻ chào (hai thứ có thể hiện muộn nên thử vài lần)
   for (let i = 0; i < 12; i++) {
     await new Promise((r) => setTimeout(r, 300));
