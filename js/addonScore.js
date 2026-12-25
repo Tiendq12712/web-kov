@@ -1,6 +1,7 @@
 /**
  * Điểm Add-on thực đạt của Payment, Kship và HDDT/CKS (Sheet "Addon", mỗi loại một tab).
- * KPI trong Sheet tính đủ 5đ cho mỗi act; cột "Điểm ghi nhận" cho biết điểm thực tế (Payment mẫu mới: cột "success?"), phần thiếu được trừ khỏi Add-on.
+ * KPI trong Sheet tính đủ 5đ cho mỗi act; cột "Điểm ghi nhận" cho biết điểm thực tế (Payment mẫu mới: cột "success?"; Kship mẫu mới: cột "sc_points",
+ * mô tả ở cột "reason"), phần thiếu được trừ khỏi Add-on.
  * Tháng của một act theo tháng của data (tab Data Txx) chứa retailer đó; chưa có data chi tiết thì tạm theo ngày chỉnh sửa / tương tác cuối.
  * Chỉ trừ điểm ở tháng có dữ liệu từ ít nhất 2 loại.
  */
@@ -26,14 +27,18 @@ const STATUS_COL = { payment: 'sc impact thanh cong payment?', kship: 'kship_sta
 /** Các tab của Sheet Addon (mỗi tab: mảng dòng) → danh sách act, mỗi act kèm điểm thực và điểm bị trừ. */
 export function parseAddonScores(sets) {
   const out = [];
-  const seen = new Set();
+  const seen = new Map();   // khóa act -> vị trí trong out
   for (const rows of sets) {
     const head = (rows[0] ?? []).map(plain);
     // Tab Payment mẫu mới không còn cột "SC impact thành công payment?" và "Điểm ghi nhận": nhận ra bằng cột "success?".
-    const type = Object.keys(TYPES).find((t) => head.includes(TYPES[t].mark)) ?? (head.includes('success?') && head.includes('activityid') ? 'payment' : undefined);
+
+    // Tab Kship mẫu mới không còn "kship_status": nhận ra bằng cột "sc_points" cùng cột add_on ghi Kship.
+    const newKship = head.includes('sc_points') && head.includes('activityid') && rows.slice(1).some((r) => /kship/.test(plain(r[head.indexOf('add_on')])));
+    const type = Object.keys(TYPES).find((t) => head.includes(TYPES[t].mark)) ?? (head.includes('success?') && head.includes('activityid') ? 'payment' : newKship ? 'kship' : undefined);
     if (!type) continue;
     const at = (n) => head.indexOf(plain(n));
-    const col = { id: at(TYPES[type].key), retailer: at('retailer_id'), who: at('last_name'), pts: at('Điểm ghi nhận'), date: at(TYPES[type].date), status: at(STATUS_COL[type]), success: at('success?'), cause: at('kship_nn_that_bai'), detail: at('kship_chitiet_that_bai'), digi: at('Số ngày có digi invoice trong 30D') >= 0 ? at('Số ngày có digi invoice trong 30D') : at('Số ngày active T30'), reg: at('Ngày đăng ký lần đầu') >= 0 ? at('Ngày đăng ký lần đầu') : at('min_merchant_regist_date'), einv: at('total_einvoice') };
+    const byPoints = type === 'kship' && at('sc_points') >= 0;
+    const col = { id: at(byPoints ? 'activityid' : TYPES[type].key), reason: byPoints ? at('reason') : -1, retailer: at('retailer_id'), who: at('last_name'), pts: at(byPoints ? 'sc_points' : 'Điểm ghi nhận'), date: at(TYPES[type].date), status: at(STATUS_COL[type]), success: at('success?'), cause: at('kship_nn_that_bai'), detail: at('kship_chitiet_that_bai'), digi: at('Số ngày có digi invoice trong 30D') >= 0 ? at('Số ngày có digi invoice trong 30D') : at('Số ngày active T30'), reg: at('Ngày đăng ký lần đầu') >= 0 ? at('Ngày đăng ký lần đầu') : at('min_merchant_regist_date'), einv: at('total_einvoice') };
     const bySuccess = col.pts < 0 && type === 'payment' && col.success >= 0;   // không có cột điểm: success = đủ 5đ, còn lại 0đ
     if (col.who < 0 || (col.pts < 0 && !bySuccess)) continue;
     for (const r of rows.slice(1)) {
@@ -42,17 +47,20 @@ export function parseAddonScores(sets) {
       if (!code) continue;
       const id = String(r[col.id] ?? '').trim();
       const k = `${type}:${id || `${code}:${r[col.retailer]}`}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
       const raw = bySuccess ? (plain(r[col.success]) === 'success' ? FULL : 0) : Number(String(r[col.pts] ?? '').replace(',', '.'));
       const points = Number.isFinite(raw) ? Math.max(0, Math.min(FULL, raw)) : 0;
       const d = monthOf(r[col.date]);
-      out.push({
+      const act = {
         type, id, code, name: (who.split(' - ')[1] ?? who).trim(), retailer: String(r[col.retailer] ?? '').trim(),
         month: d.ym, date: d.iso, points, lost: FULL - points,
+        ...(col.reason >= 0 ? { reason: String(r[col.reason] ?? '').trim() } : {}),
         status: String(r[col.status >= 0 ? col.status : col.success] ?? '').trim(), cause: String((col.cause >= 0 ? r[col.cause] : '') || (col.detail >= 0 ? r[col.detail] : '') || '').trim(),
         digi: col.digi >= 0 ? String(r[col.digi] ?? '').trim() : '', registered: col.reg >= 0 ? String(r[col.reg] ?? '').trim() : '', einvoice: col.einv >= 0 ? String(r[col.einv] ?? '').trim() : '',
-      });
+      };
+      // Một act chỉ tính một lần. Mẫu sc_points có thể có nhiều dòng cho một act (nhiều ticket): lấy dòng điểm cao nhất.
+      const at0 = seen.get(k);
+      if (at0 === undefined) { seen.set(k, out.length); out.push(act); }
+      else if (byPoints && act.points > out[at0].points) out[at0] = act;
     }
   }
   return { rows: out };

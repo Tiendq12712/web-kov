@@ -12,7 +12,7 @@ const reasonOf = (a) => {
   if (a.missing) return 'Không có trong báo cáo PBI (thiếu retailer) → trừ đủ';
   const x = a.note;
   if (!x) return a.status || '';
-  if (a.type === 'kship') return [x.status || 'Chưa có trạng thái', x.cause].filter(Boolean).join(' · ');
+  if (a.type === 'kship') return x.reason ?? [x.status || 'Chưa có trạng thái', x.cause].filter(Boolean).join(' · ');
   if (a.type === 'payment') return `${x.registered ? `Đăng ký ${x.registered}` : 'Chưa đăng ký'} · ${x.digi || 0} ngày active (30 ngày)`;
   return x.einvoice ? `${x.einvoice} hóa đơn điện tử` : 'Chưa phát sinh hóa đơn';
 };

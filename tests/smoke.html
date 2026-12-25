@@ -978,6 +978,16 @@ await test('Kiểm soát quy trình v1.9: Không nghe máy, Chặn tổng đài,
   eq([sm.m.seg.failCount, sm.contactMix.some((c) => c.name === 'Số chặn quảng cáo/tổng đài' && c.seg === 1)], [1, true], 'segment tính Số chặn quảng cáo/tổng đài');
 });
 
+await test('Add-on Kship mẫu mới: điểm theo sc_points, mô tả theo reason', async () => {
+  const as = await import(`${root}js/addonScore.js`);
+  const row = (id, ticket, points, reason) => ['1', id, ticket, '01/10/2026', '01/10/2026', '05/10/2026', `r${id}`, 'Giới thiệu Kship', points ? 'Yes' : 'No', String(points), '9001 - An - CS', reason];
+  const tab = [['STT', 'activityid', 'ticket_no', 'tk_createdtime', 'act_createdtime', 'last_interaction_time', 'retailer_id', 'add_on', 'is_impact', 'sc_points', 'last_name', 'reason'],
+    row('a1', 'TT1', 5, ''), row('a2', 'TT2', 1, 'ghi nhận 1 điểm'), row('a3', 'TT3', 0, 'không có ticket hợp lệ'), row('a4', 'TT3', 0, 'x'), row('a2', 'TT9', 0, 'dòng phụ')];
+  const { rows } = as.parseAddonScores([tab]);
+  eq(rows.map((r) => [r.type, r.id, r.points, r.lost, r.reason]), [['kship', 'a1', 5, 0, ''], ['kship', 'a2', 1, 4, 'ghi nhận 1 điểm'], ['kship', 'a3', 0, 5, 'không có ticket hợp lệ'], ['kship', 'a4', 0, 5, 'x']]);
+  eq(rows[0].month, '2026-10', 'tháng theo last_interaction_time');
+});
+
 const noel = await import(`${root}js/noel.js`);
 await test('Noel: bật từ 01/12 đến hết 01/01, chỉ chèn một lần', () => {
   eq([[2026, 10, 30], [2026, 11, 1], [2026, 11, 31], [2027, 0, 1], [2027, 0, 2]].map((d) => noel.inSeason(new Date(...d))), [false, true, true, true, false]);
