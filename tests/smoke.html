@@ -571,6 +571,10 @@ await test('Điểm Add-on thực đạt: Payment/Kship/HDDT trừ phần không
   eq(Math.round(a.addon.rate * 100), 35, 'tỉ lệ Add-on tính lại'); eq(Math.round(a.kpi * 1000), 455, 'KPI giảm 30% × phần tỉ lệ Add-on mất');
   eq(b.addonScore.lost, 0, '9002 đủ điểm nên không bị trừ'); eq(b.addon.done, 30, 'Add-on giữ nguyên'); eq(c.addonScore.lost, 5, '9003: HDDT 2002 (tháng 10) 0đ trừ 5, 2001 tính tháng 9'); eq(d.addonScore ?? null, null, 'không có act thì giữ số của Sheet KPI');
   eq(orphans.length, 1, 'act của người ngoài danh sách KPI được tách riêng');
+  const full = [{ members: [{ ...mk('9001', 30, 0.5), main: { target: 100, done: 105, missing: 0, rate: 1.05 } }] }];
+  as.applyAddonScores(full, parsed, '2026-10'); as.applyAddonScores(full, parsed, '2026-10');
+  const f = full[0].members[0];
+  eq([f.main.done, f.main.missing, Math.round(f.main.rate * 100), Math.round(f.kpi * 1000), f.addonScore.sheetMain], [96, 4, 96, 392, 105], 'Điểm tổng cũng bị trừ, KPI giảm thêm 70% × phần tỉ lệ mất, tính lại không trừ chồng');
   const det = (code, retailer, add) => ({ month: '2026-10', created: '2026-10-12', handler: `${code} - Tên - Customer Success`, retailer, add });
   const miss = as.findMissing([det('9002', '501000003', ['Kích hoạt payment thành công']), det('9002', '777', ['Kích hoạt payment thành công']), det('9004', '888', ['Giới thiệu Kship', 'Hướng dẫn KH HDDT/CKS thành công']), det('9001', '999', ['Mua phần cứng'])], parsed, '2026-10');
   eq(miss.map((x) => `${x.code}:${x.type}`).sort(), ['9002:payment', '9004:hddt', '9004:kship'], 'act có add-on nhưng retailer không có trong tab tương ứng = thiếu; retailer đã có hoặc add-on loại khác thì bỏ qua');

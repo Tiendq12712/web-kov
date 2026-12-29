@@ -141,7 +141,10 @@ export function scoresForMonth(data, ym, knownCodes = null) {
   return { people, orphans };
 }
 
-/** Trừ điểm không đạt khỏi Add-on và KPI của từng nhân sự (giữ số gốc của Sheet ở addon.sheetDone / sheetKpi). */
+/**
+ * Trừ điểm không đạt khỏi Add-on, Điểm tổng (mỗi act add-on cũng được cộng 5đ vào đó) và KPI của từng nhân sự.
+ * KPI = 70% tỉ lệ Điểm tổng + 30% tỉ lệ Add-on. Số gốc của Sheet giữ ở addonScore.sheetDone / sheetMain / sheetKpi.
+ */
 export function applyAddonScores(teams, data, ym, extra = []) {
   // Tháng chỉ có dữ liệu của một loại (ví dụ vài act HDDT cũ lọt sang tháng trước) là chưa đủ để trừ điểm.
   if (new Set((data?.rows ?? []).filter((x) => x.month === ym).map((x) => x.type)).size < 2) return { orphans: [] };
@@ -149,14 +152,21 @@ export function applyAddonScores(teams, data, ym, extra = []) {
   const { people, orphans } = scoresForMonth({ rows: [...data.rows, ...extra] }, ym, codes);
   for (const t of teams) for (const m of t.members) {
     const p = people.get(m.code);
-    m.addonBase ??= { addon: m.addon, kpi: m.kpi };   // số gốc của Sheet KPI, để tính lại được nhiều lần (khi data chi tiết tải xong thì bổ sung act thiếu)
+    m.addonBase ??= { addon: m.addon, main: m.main, kpi: m.kpi };   // số gốc của Sheet KPI, để tính lại được nhiều lần (khi data chi tiết tải xong thì bổ sung act thiếu)
     const base = m.addonBase;
-    if (!p || !base.addon) { m.addonScore = null; m.addon = base.addon; m.kpi = base.kpi; continue; }
+    if (!p || !base.addon) { m.addonScore = null; m.addon = base.addon; m.main = base.main; m.kpi = base.kpi; continue; }
     const before = base.addon.rate;
     const done = Math.max(0, (base.addon.done ?? 0) - p.lost);
-    m.addonScore = { acts: p.acts, earned: p.earned, lost: p.lost, full: p.full, byType: p.byType, rows: p.rows, sheetDone: base.addon.done, sheetRate: before, sheetKpi: base.kpi, missing: p.rows.filter((x) => x.missing).length };
+    m.addonScore = { acts: p.acts, earned: p.earned, lost: p.lost, full: p.full, byType: p.byType, rows: p.rows, sheetDone: base.addon.done, sheetRate: before, sheetMain: base.main?.done, sheetKpi: base.kpi, missing: p.rows.filter((x) => x.missing).length };
     m.addon = { ...base.addon, done, missing: Math.max((base.addon.target ?? 0) - done, 0), rate: base.addon.target ? done / base.addon.target : 0 };
-    m.kpi = typeof base.kpi === 'number' && typeof before === 'number' ? Math.max(0, base.kpi - 0.3 * (before - m.addon.rate)) : base.kpi;
+    const main = base.main;
+    let mainDrop = 0;
+    if (main?.target && typeof main.done === 'number') {
+      const left = Math.max(0, main.done - p.lost);
+      m.main = { ...main, done: left, missing: Math.max(main.target - left, 0), rate: left / main.target };
+      mainDrop = (main.done - left) / main.target;
+    } else m.main = main;
+    m.kpi = typeof base.kpi === 'number' && typeof before === 'number' ? Math.max(0, base.kpi - 0.3 * (before - m.addon.rate) - 0.7 * mainDrop) : base.kpi;
   }
   return { orphans };
 }

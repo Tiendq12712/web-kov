@@ -17,7 +17,7 @@ export function addonScoreCard(m) {
   return html`
     <section class="card card--wide">
       <div class="card__head"><h3 class="card__title">Điểm Add-on thực đạt</h3></div>
-      <p class="muted">${a.missing ? `${a.missing} act thiếu retailer trong báo cáo PBI, đã trừ đủ ${FULL}đ. ` : ''}KPI tính đủ ${FULL}đ cho mỗi act; phần chưa đạt được trừ khỏi Add-on (Sheet KPI: ${num(a.sheetDone)} → ${num(m.addon.done)}).</p>
+      <p class="muted">${a.missing ? `${a.missing} act thiếu retailer trong báo cáo PBI, đã trừ đủ ${FULL}đ. ` : ''}KPI tính đủ ${FULL}đ cho mỗi act; phần chưa đạt được trừ khỏi Add-on và Điểm tổng (Add-on: ${num(a.sheetDone)} → ${num(m.addon.done)}${a.sheetMain == null || !m.main ? '' : `; Điểm tổng: ${num(a.sheetMain)} → ${num(m.main.done)}`}).</p>
       <div class="addon-score-grid"><div>
       <div class="table-wrap"><table>
         <thead><tr><th scope="col">Loại</th><th scope="col" class="right">Act</th><th scope="col" class="right">Thực đạt</th><th scope="col" class="right">Không đạt</th></tr></thead>

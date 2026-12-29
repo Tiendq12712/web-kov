@@ -42,7 +42,7 @@ export function addonDetailView(data, ui, { manager, code, names, month, members
     <div class="grid">
       ${stat('Add-on đã chọn', num(a.total.acts), `${who} · ${a.byType.filter((t) => t.acts).length} loại`)}
       ${a.hasScores ? stat('Điểm thực đạt', `${num(a.total.earned)} / ${num(a.total.full)}`, 'Mỗi add-on đủ 5đ, không giới hạn theo act', a.total.full && a.total.earned / a.total.full < 0.5 ? 'bad' : 'good') : ''}
-      ${a.hasScores ? stat('Điểm bị trừ', a.total.lost ? `−${num(a.total.lost)}` : '0', a.total.missing ? `Gồm ${num(a.total.missing)} act thiếu retailer trong báo cáo PBI` : 'Đã trừ khỏi Add-on của KPI', a.total.lost ? 'warn' : 'good') : ''}
+      ${a.hasScores ? stat('Điểm bị trừ', a.total.lost ? `−${num(a.total.lost)}` : '0', a.total.missing ? `Gồm ${num(a.total.missing)} act thiếu retailer trong báo cáo PBI` : 'Đã trừ khỏi Add-on và Điểm tổng của KPI', a.total.lost ? 'warn' : 'good') : ''}
       ${stat('Add-on trong KPI', `${num(a.total.done)} / ${num(a.total.target)}`, a.total.target ? `${pct(a.total.done / a.total.target, 1)} chỉ tiêu (đã trừ điểm không đạt)` : '')}
     </div>
     <div class="toolbar"><h2 class="section-title">Theo loại add-on · ${who}</h2></div>

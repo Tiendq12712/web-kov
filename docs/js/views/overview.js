@@ -121,7 +121,7 @@ const withBar = (inner, value, reference, { mark } = {}) => html`
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
-/** Hai ô Add-on thực đạt / không đạt (Payment, Kship, HDDT): "đạt / đủ" và phần điểm bị trừ khỏi KPI. */
+/** Hai ô Add-on thực đạt / không đạt (Payment, Kship, HDDT): "đạt / đủ" và phần điểm bị trừ khỏi Add-on, Điểm tổng và KPI. */
 const addonScoreCells = (m) => {
   const a = m.addonScore;
   if (!a) return html`<td class="right num muted">—</td><td class="right num muted">—</td>`;
