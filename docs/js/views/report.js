@@ -184,9 +184,9 @@ export function dailyTable(report, ui, c) {
     const w = weightOf(m, day);
     return w > 0 ? (v >= m.kpiTalk * Math.min(w, 1) ? 'heat-good' : 'heat-low') : '';
   };
-  // TB/ngày công: tổng talktime chia tổng ngày công quy đổi (X = 1, X/2 = 0,5) rồi so với chỉ tiêu cả ngày.
+  // TB/ngày công: tổng talktime (kể cả ngày không chấm công) chia tổng ngày công quy đổi (X = 1, X/2 = 0,5) rồi so với chỉ tiêu cả ngày.
   const perWorkday = (m, list) => {
-    const total = list.reduce((a, v, i) => a + (v ?? 0) * (weightOf(m, days[i]) > 0 ? 1 : 0), 0);
+    const total = sum(list);
     const w = list.reduce((a, v, i) => a + (v != null ? weightOf(m, days[i]) : 0), 0);
     return w ? total / w : null;
   };

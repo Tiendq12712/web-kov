@@ -608,6 +608,10 @@ td.num .cell-bar .rate, td .cell-bar .rate { justify-items: center; }
 .timesheet__table tr.is-weekend td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
 .timesheet__table tr.is-work .timesheet__mark { color: var(--good); }
 .timesheet__table tfoot td { border-top: 2px solid var(--border); background: var(--surface-2); }
+.timesheet__table tr.is-off td.talk-ok { color: var(--good); }
+.timesheet__hot { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.timesheet__hot > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.timesheet__hot strong { font-size: 20px; }
 
 /* Bộ lọc bảng nhân sự: mỗi ô có nhãn rõ ràng, gọn trên một hàng */
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }

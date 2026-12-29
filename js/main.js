@@ -24,6 +24,7 @@ import { logVisit } from './visits.js';
 import { jobTypeView } from './views/jobType.js';
 import { teamView, rowsView } from './views/team.js';
 import { detailView } from './views/detail.js';
+import { hotlineBlock } from './views/timesheet.js';
 import { zaloView, zaloRowsView } from './views/zalo.js';
 import { workView, workRowsView, divideOutView } from './views/work.js';
 import { reportView, reportRowsView, reportDetailView } from './views/report.js';
@@ -393,6 +394,15 @@ async function copyLink(btn) {
   btn._t = setTimeout(() => { btn.innerHTML = old; btn.title = 'Sao chép link'; btn.classList.remove('is-copied'); }, 1500);
 }
 
+/** Số liệu hotline dưới bảng ngày công: nạp sau khi mở ngăn chi tiết để ngăn hiện ngay. */
+function fillHotline() {
+  const box = els.detail.querySelector('[data-hotline]');
+  if (!box || !hasZalo()) return;
+  loadZalo()
+    .then((zalo) => { if (box.isConnected) mount(box, hotlineBlock(zalo.hotline?.calls, box.dataset)); })
+    .catch((err) => { if (err.code === 'auth') authLost(err.message); else box.textContent = `Chưa đọc được số liệu hotline: ${err.message}`; });
+}
+
 function openMember(ref, { timesheet = false } = {}) {
   const [teamId, code] = ref.split(':');
   const t = state.data?.teams.find((x) => x.id === teamId);
@@ -401,6 +411,7 @@ function openMember(ref, { timesheet = false } = {}) {
   const workdays = state.report.data ? workdaysByCode(state.report.data).get(member.code) : undefined;
   mount(els.detail, detailView(t, member, workdays, state.report.data));
   els.detail.showModal();
+  fillHotline();
   if (timesheet) {   // mở sẵn bảng công và cuộn tới đó
     const sheet = els.detail.querySelector('details.timesheet');
     if (sheet) { sheet.open = true; sheet.scrollIntoView({ block: 'start' }); }
@@ -410,6 +421,7 @@ function openMember(ref, { timesheet = false } = {}) {
 function openReportMember(code, { timesheet = false } = {}) {
   mount(els.detail, reportDetailView(state.report.data, code, kpiNames()));
   els.detail.showModal();
+  fillHotline();
   if (timesheet) {   // mở sẵn bảng công của nhân sự
     const sheet = els.detail.querySelector('details.timesheet');
     if (sheet) { sheet.open = true; sheet.scrollIntoView({ block: 'start' }); }

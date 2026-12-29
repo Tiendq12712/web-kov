@@ -26,19 +26,19 @@ export function parseZalo(sets) {
 
 const secOf = (v) => { const m = /^(\d+):(\d{2})(?::(\d{2}))?$/.exec(String(v ?? '').trim()); return m ? (+m[1] * 3600 + +m[2] * 60 + +(m[3] ?? 0)) : null; };
 
-/** Tab hotline của Sheet Zalo: mỗi dòng một cuộc gọi đã kết nối (Ngày gọi, Giờ gọi, Thời gian đàm thoại, Khu vực, Loại mạng);
+/** Tab hotline của Sheet Zalo: mỗi dòng một cuộc gọi đã kết nối (Ngày gọi, Giờ gọi, Thời gian đàm thoại, Khu vực, Loại mạng, Nhân sự);
  *  bảng nhỏ bên cạnh (Khu vực / Tổng cuộc gọi) là tổng số cuộc gọi vào, gồm cả cuộc không kết nối. Không đọc số điện thoại khách. */
 export function parseHotline(sets) {
   const calls = [], totals = {};
   for (const rows of sets) {
     const head = (rows[0] ?? []).map(plain);
     const at = (name) => head.findIndex((h) => h.startsWith(name));
-    const col = { date: at('ngay goi'), talk: at('thoi gian dam thoai'), region: at('khu vuc'), net: at('loai mang'), total: at('tong cuoc goi') };
+    const col = { date: at('ngay goi'), talk: at('thoi gian dam thoai'), region: at('khu vuc'), net: at('loai mang'), staff: at('nhan su'), total: at('tong cuoc goi') };
     if (col.date < 0 || col.talk < 0) continue;
     const sideRegion = head.findIndex((h, i) => h.startsWith('khu vuc') && i > col.region);   // cột Khu vực thứ hai: bảng tổng
     for (const r of rows.slice(1)) {
       const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(r[col.date] ?? '').trim()), talk = secOf(r[col.talk]);
-      if (m && talk != null) calls.push({ day: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, talk, region: String(r[col.region] ?? '').trim(), net: String(r[col.net] ?? '').trim() });
+      if (m && talk != null) calls.push({ day: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, talk, region: String(r[col.region] ?? '').trim(), net: String(r[col.net] ?? '').trim(), code: /\((\d+)\)/.exec(String(r[col.staff] ?? ''))?.[1] ?? '' });
       const reg = sideRegion >= 0 ? String(r[sideRegion] ?? '').trim() : '', tot = Number(String(r[col.total] ?? '').replace(/[^\d]/g, ''));
       if (reg && col.total >= 0 && tot > 0) totals[reg] = tot;
     }

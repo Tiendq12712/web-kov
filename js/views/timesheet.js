@@ -21,20 +21,23 @@ export function timesheetView(report, code, talkTarget = 0) {
   const counted = sumWeights(rows);
   const total = sheet.total ?? counted;
   const weekday = (day) => (y && mo ? WEEKDAYS[new Date(y, mo - 1, day).getDay()] : '');
-  // Talktime của ngày đạt khi ≥ chỉ tiêu/ngày (X = đủ chỉ tiêu, X/2 = nửa chỉ tiêu); ngày không có công thì không đánh giá.
+  // Talktime của ngày đạt khi ≥ chỉ tiêu/ngày (X = đủ chỉ tiêu, X/2 = nửa chỉ tiêu). Ngày không chấm công không có chỉ tiêu: talktime chạy được tính hết vào phần thừa.
   const talkClass = (r) => (talkTarget > 0 && r.weight > 0 ? ((r.talk ?? 0) >= talkTarget * Math.min(r.weight, 1) ? 'talk-ok' : 'talk-bad') : '');
   const need = (r) => (talkTarget > 0 && r.weight > 0 ? talkTarget * Math.min(r.weight, 1) : 0);
-  const diffOf = (r) => (need(r) ? (r.talk ?? 0) - need(r) : null);
+  const diffOf = (r) => (talkTarget > 0 && (need(r) || r.talk) ? (r.talk ?? 0) - need(r) : null);
   const diffs = rows.map(diffOf).filter((d) => d != null);
   const diffTotal = diffs.reduce((a, b) => a + b, 0);
   const signed = (sec) => (Math.round(Math.abs(sec) / 60) === 0 ? '0p' : `${sec > 0 ? '+' : '−'}${hm(Math.abs(sec))}`);
   const diffClass = (d) => (d == null ? '' : d >= 0 ? 'talk-ok' : 'talk-bad');
   const callTotal = rows.reduce((a, r) => a + (r.calls ?? 0), 0), talkTotal = rows.reduce((a, r) => a + (r.talk ?? 0), 0);
+  // Dư/thiếu chỉ là tạm tính trên các ngày đã chấm công, những ngày còn lại của tháng chưa tính.
+  const lastWork = rows.findLast((r) => r.weight > 0);
+  const asOf = lastWork ? `${lastWork.day}${mo ? `/${mo}` : ''}` : '';
   const off = (day) => ['CN'].includes(weekday(day));
   return html`
     <details class="card timesheet">
       <summary><strong>Chi tiết ngày công</strong> <span class="badge badge--good">${num(total)} ngày</span></summary>
-      <p class="muted">Đối chiếu ngày công của bạn: <strong>X</strong> = 1 ngày, <strong>X/2</strong> = nửa ngày, để trống = không tính công.${talkTarget > 0 ? html` Talktime: <strong class="talk-ok">xanh</strong> = đạt chỉ tiêu ngày (X/2 tính nửa chỉ tiêu), <strong class="talk-bad">đỏ</strong> = chưa đạt.` : ''}</p>
+      <p class="muted">Đối chiếu ngày công của bạn: <strong>X</strong> = 1 ngày, <strong>X/2</strong> = nửa ngày, để trống = không tính công.${talkTarget > 0 ? html` Talktime: <strong class="talk-ok">xanh</strong> = đạt chỉ tiêu ngày (X/2 tính nửa chỉ tiêu), <strong class="talk-bad">đỏ</strong> = chưa đạt. Talktime ngày không chấm công vẫn được cộng vào phần thừa.` : ''}</p>
       <div class="table-wrap"><table class="timesheet__table sortable">
         <thead><tr><th>Ngày</th><th>Thứ</th><th class="right">Công</th><th>Ghi chú</th><th class="right">Call</th><th class="right">Talktime</th>${talkTarget > 0 ? html`<th class="right" title="Talktime trừ chỉ tiêu của ngày (X/2 tính nửa chỉ tiêu)">Thừa/thiếu</th>` : ''}</tr></thead>
         <tbody>${rows.map((r) => html`
@@ -51,7 +54,28 @@ export function timesheetView(report, code, talkTarget = 0) {
           <td class="right num"><strong>${num(callTotal)}</strong></td><td class="right num"><strong>${talkTotal ? hm(talkTotal) : '—'}</strong></td>
           ${talkTarget > 0 ? html`<td class="right num ${diffClass(diffTotal)}"><strong>${signed(diffTotal)}</strong></td>` : ''}</tr></tfoot>
       </table></div>
-      ${talkTarget > 0 && diffs.length ? html`<p class="timesheet__sum ${diffClass(diffTotal)}">${diffTotal < 0 ? html`Còn thiếu <strong>${hm(-diffTotal)}</strong> talktime so với chỉ tiêu các ngày đã có công — cần chạy thêm để đạt mốc KPI.` : html`Đã vượt chỉ tiêu <strong>${hm(diffTotal)}</strong> talktime các ngày đã có công. Cứ giữ nhịp nhé!`}</p>` : ''}
+      ${talkTarget > 0 && lastWork ? html`<p class="timesheet__sum ${diffClass(diffTotal)}">Tạm tính đến ${asOf}: đang ${diffTotal < 0 ? 'thiếu' : 'dư'} <strong>${hm(Math.abs(diffTotal))}</strong> talktime so với chỉ tiêu ${num(counted)} ngày công đã chấm. Các ngày công tiếp theo vẫn cần ${hm(talkTarget)}/ngày.</p>
+      <div class="timesheet__hotline" data-hotline="${code}" data-month="${report.month ?? ''}" data-diff="${diffTotal}" data-asof="${asOf}"></div>` : ''}
       <p class="muted">${Math.abs(counted - total) > 0.01 ? `Tổng công tự cộng từ bảng: ${num(counted)} (khác tổng trong Sheet).` : 'Tổng công khớp với tổng trong Sheet.'}</p>
     </details>`;
+}
+
+/**
+ * Hotline dưới bảng ngày công: đang dư/thiếu theo 3CX, hotline của nhân sự trong tháng, và dư/thiếu khi cộng cả hai.
+ * Tất cả là tạm tính trên các ngày đã chấm công. Số liệu 3CX trong bảng giữ nguyên. Tháng chưa có cuộc hotline nào thì không hiện.
+ */
+export function hotlineBlock(calls, { hotline: code, month, diff, asof }) {
+  const inMonth = (calls ?? []).filter((c) => month && c.day.startsWith(month));
+  if (!inMonth.length) return '';
+  const mine = inMonth.filter((c) => c.code === code);
+  const talk = mine.reduce((a, c) => a + c.talk, 0), base = Number(diff) || 0;
+  const [, mo, day] = inMonth.map((c) => c.day).sort().at(-1).split('-').map(Number);
+  const cell = (label, value, klass, sub) => html`<div><span class="muted">${label}</span><strong class="num ${klass}">${value}</strong><span class="muted">${sub}</span></div>`;
+  const balance = (label, sec) => cell(`${label} đang ${sec < 0 ? 'thiếu' : 'dư'}`, hm(Math.abs(sec)), sec < 0 ? 'talk-bad' : 'talk-ok', `tạm tính đến ${asof}`);
+  return html`
+    <div class="timesheet__hot">
+      ${balance('3CX', base)}
+      ${cell('Hotline đang có', hm(talk), '', `${num(mine.length)} cuộc, số liệu đến ${day}/${mo}`)}
+      ${balance('Cộng hotline', base + talk)}
+    </div>`;
 }

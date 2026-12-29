@@ -796,6 +796,21 @@ await test('Zalo: cuộc gọi hotline lọc theo tháng, biểu đồ số cu�
   eq([now.querySelectorAll('.charts svg').length, Boolean(now.querySelector('details .connect-table'))], [2, true], 'hai biểu đồ theo ngày, bảng chi tiết thu gọn');
 });
 
+await test('Ngày công: talktime ngày không chấm công vẫn được tính, dư/thiếu tạm tính, có cộng hotline', async () => {
+  const tv = await import(`${root}js/views/timesheet.js`), zl = await import(`${root}js/zalo.js`);
+  const row = (day, mark, weight, talk) => ({ day, mark, weight, note: '', calls: 10, talk });
+  const report = { month: '2026-12', timesheets: { 7: { total: 1, rows: [row(1, 'X', 1, 1800), row(2, '', 0, 600)] } } };
+  const host = document.createElement('div');
+  host.innerHTML = String(tv.timesheetView(report, '7', 3600));
+  const box = host.querySelector('[data-hotline]');
+  eq([box.dataset.diff, host.querySelectorAll('tbody tr')[1].lastElementChild.textContent], ['-1200', '+10p'], 'thiếu 30p, bù 10p chạy ngày không công');
+  const parsed = zl.parseHotline([[['Ngày gọi', 'Thời gian đàm thoại', 'Nhân sự'], ['3/12/2026', '0:05:00', 'An Van, CS (7)'], ['4/12/2026', '0:02:00', 'CS Binh (8)']]]);
+  host.innerHTML = String(tv.hotlineBlock(parsed.calls, box.dataset));
+  eq([...host.querySelectorAll('strong')].map((e) => e.textContent), ['20p', '5p', '15p'], 'thiếu theo 3CX, hotline của đúng nhân sự, còn thiếu khi cộng hotline');
+  eq([host.textContent.includes('tạm tính đến 1/12'), host.textContent.includes('Cần chạy thêm')], [true, false], 'ghi rõ là tạm tính đến ngày đã chấm công');
+  eq(String(tv.hotlineBlock(parsed.calls, { ...box.dataset, month: '2026-10' })), '', 'tháng chưa có hotline thì ẩn');
+});
+
 await test('Gợi ý chia data: Booking, FnB lỗi chia riêng, phần còn lại san bằng theo tồn và level', async () => {
   const dv = await import(`${root}js/divide.js`), wk = await import(`${root}js/work.js`);
   const P = (code, level, region, backlog, x = {}) => ({ code, name: code, level, region, backlog, off: false, booking: false, fnb: false, ...x });
