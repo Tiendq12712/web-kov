@@ -15,6 +15,8 @@ export const CONFIG = {
   alerts: {},
   // Mục tiêu % Impact của nhân sự (cột % Impact ở Tổng quan): xanh khi đạt mục tiêu, cam khi đạt từ 80% mục tiêu, đỏ khi thấp hơn.
   impactTarget: 0.4,
+  // Đầu số tổng đài (3CX, hotline) khác đầu số trên báo cáo KPI: 'đầu số tổng đài': 'đầu số KPI'.
+  codeAlias: { 8450: '8656', 8452: '8618' },
   hiddenMonths: [],   // tháng tạm ẩn khỏi danh sách (dữ liệu chưa sẵn sàng); xóa khỏi mảng để hiện lại
   addonReport: false,   // báo cáo Add-on (tab "Chi tiết addon" của Sheet PBI): tạm ẩn vì dữ liệu PBI chưa chuẩn; đổi thành true để hiện lại
   // Mục đang điều chỉnh lại: gom vào nhóm "Đang điều chỉnh lại" ở cuối menu, chữ xám, chỉ Admin bấm được. Muốn mở lại mục nào thì xóa khỏi mảng; muốn tạm khóa thì thêm mã mục vào (ví dụ 'callctl', 'control', 'trend', 'listen').

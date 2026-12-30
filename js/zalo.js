@@ -2,6 +2,8 @@
  * Kết nối Zalo với khách: Sheet "Zalo và hotline" (mỗi dòng một retailer nhân sự đã kết bạn Zalo) đối chiếu với data nhân sự (tab Data Txx).
  * Impact = cột "KH SC tác động" của data nhân sự: sau cuộc liên hệ khách có chuyển biến SC ghi nhận được (dùng thêm tính năng, kích hoạt dịch vụ…).
  */
+import { CONFIG } from './config.js';
+
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 
 /** Các tab của Sheet Zalo (mỗi tab: mảng dòng) → danh sách retailer đã được liên hệ qua Zalo. */
@@ -26,6 +28,8 @@ export function parseZalo(sets) {
 
 const secOf = (v) => { const m = /^(\d+):(\d{2})(?::(\d{2}))?$/.exec(String(v ?? '').trim()); return m ? (+m[1] * 3600 + +m[2] * 60 + +(m[3] ?? 0)) : null; };
 
+const kpiCode = (code) => CONFIG.codeAlias[code] ?? code;
+
 /** Tab hotline của Sheet Zalo: mỗi dòng một cuộc gọi đã kết nối (Ngày gọi, Giờ gọi, Thời gian đàm thoại, Khu vực, Loại mạng, Nhân sự);
  *  bảng nhỏ bên cạnh (Khu vực / Tổng cuộc gọi) là tổng số cuộc gọi vào, gồm cả cuộc không kết nối. Không đọc số điện thoại khách. */
 export function parseHotline(sets) {
@@ -38,7 +42,7 @@ export function parseHotline(sets) {
     const sideRegion = head.findIndex((h, i) => h.startsWith('khu vuc') && i > col.region);   // cột Khu vực thứ hai: bảng tổng
     for (const r of rows.slice(1)) {
       const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(r[col.date] ?? '').trim()), talk = secOf(r[col.talk]);
-      if (m && talk != null) calls.push({ day: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, talk, region: String(r[col.region] ?? '').trim(), net: String(r[col.net] ?? '').trim(), code: /\((\d+)\)/.exec(String(r[col.staff] ?? ''))?.[1] ?? '' });
+      if (m && talk != null) calls.push({ day: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, talk, region: String(r[col.region] ?? '').trim(), net: String(r[col.net] ?? '').trim(), code: kpiCode(/\((\d+)\)/.exec(String(r[col.staff] ?? ''))?.[1] ?? '') });
       const reg = sideRegion >= 0 ? String(r[sideRegion] ?? '').trim() : '', tot = Number(String(r[col.total] ?? '').replace(/[^\d]/g, ''));
       if (reg && col.total >= 0 && tot > 0) totals[reg] = tot;
     }

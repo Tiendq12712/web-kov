@@ -808,6 +808,8 @@ await test('Ngày công: talktime ngày không chấm công vẫn được tính
   host.innerHTML = String(tv.timesheetView(report, '7', 3600));
   const box = host.querySelector('[data-hotline]');
   eq([box.dataset.diff, host.querySelectorAll('tbody tr')[1].lastElementChild.textContent], ['-1200', '+10p'], 'thiếu 30p, bù 10p chạy ngày không công');
+  const alias = zl.parseHotline([[['Ngày gọi', 'Thời gian đàm thoại', 'Nhân sự'], ['3/12/2026', '0:05:00', 'CS Binh (8450)']]]);
+  eq(alias.calls[0].code, '8656', 'đầu số tổng đài quy về đầu số KPI');
   const parsed = zl.parseHotline([[['Ngày gọi', 'Thời gian đàm thoại', 'Nhân sự'], ['3/12/2026', '0:05:00', 'An Van, CS (7)'], ['4/12/2026', '0:02:00', 'CS Binh (8)']]]);
   host.innerHTML = String(tv.hotlineBlock(parsed.calls, box.dataset));
   eq([...host.querySelectorAll('strong')].map((e) => e.textContent), ['20p', '5p', '15p'], 'thiếu theo 3CX, hotline của đúng nhân sự, còn thiếu khi cộng hotline');

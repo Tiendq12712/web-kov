@@ -6,6 +6,8 @@ export const SHORT_OPTIONS = [10, 20, 30, 45, 60];
 export const LONG_OPTIONS = [120, 180, 300];
 export const HIST = [[0, 10, '< 10 giây'], [10, 30, '10–30 giây'], [30, 60, '30–60 giây'], [60, 180, '1–3 phút'], [180, 300, '3–5 phút'], [300, Infinity, 'Trên 5 phút']];
 
+import { CONFIG } from './config.js';
+
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 const DURATION = /^(\d+):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/;
 const seconds = (v) => {
@@ -56,7 +58,7 @@ function parseTab(rows) {
     const talk = seconds(r[col.talk]), status = String(r[col.status] ?? '').trim();
     const hour = tp.hour;
     calls.push({
-      code, name: who.split(',')[0].trim(), ym: tp.ym, day: Number(r[col.day]) || tp.day || 0, t: tp.sod,
+      code: CONFIG.codeAlias[code] ?? code, name: who.split(',')[0].trim(), ym: tp.ym, day: Number(r[col.day]) || tp.day || 0, t: tp.sod,
       talk, ring: seconds(r[col.ring]), status, slot: String(r[col.slot] ?? '').trim() || (Number.isFinite(hour) ? `${hour}-${hour + 1}h` : ''),
       sip: String(r[col.sip] ?? '').trim(), ok: col.ok >= 0 ? Number(r[col.ok]) === 1 : status === 'Answered' && talk > 0,
       ender: ender.includes('customer') ? 'customer' : ender.includes('agent') ? 'agent' : ender.includes('system') ? 'system' : '',
