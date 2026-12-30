@@ -458,6 +458,12 @@ document.addEventListener('click', (e) => {
   if (hit('[data-close]') || e.target === els.detail) return els.detail.close();
   if (hit('[data-tab]')) { e.preventDefault(); els.detail.close(); return setTab(hit('[data-tab]').dataset.tab); }
   if (hit('[data-timesheet]')) return openMember(hit('[data-timesheet]').dataset.timesheet, { timesheet: true });
+  if (hit('[data-slots-period]')) { state.slots.period = hit('[data-slots-period]').dataset.slotsPeriod; return renderView(); }
+  if (hit('[data-slots-chart]')) { state.slots.chart = hit('[data-slots-chart]').dataset.slotsChart; return renderView(); }
+  if (hit('[data-slots-cal]')) { Object.assign(state.slots, { calOpen: !state.slots.calOpen, calMonth: '' }); return renderView(); }
+  if (hit('[data-slots-calmonth]')) { state.slots.calMonth = hit('[data-slots-calmonth]').dataset.slotsCalmonth; return renderView(); }
+  if (hit('[data-slots-day]')) { Object.assign(state.slots, { date: hit('[data-slots-day]').dataset.slotsDay, calOpen: false }); return renderView(); }
+  if (state.slots.calOpen && state.tab === 'slots' && !hit('.slotcal')) { state.slots.calOpen = false; renderView(); }   // bấm ra ngoài thì đóng lịch
   if (hit('[data-zf-clear]')) { state.zalo.f = {}; return renderView(); }
   if (hit('[data-cmp-month]')) { const ym = hit('[data-cmp-month]').dataset.cmpMonth, c = state.compare; c.sel = c.sel.includes(ym) ? c.sel.filter((m) => m !== ym) : [...c.sel, ym]; return renderView(); }
   if (hit('[data-cmp-ak]')) { state.compare.ak = hit('[data-cmp-ak]').dataset.cmpAk; return renderView(); }
@@ -583,7 +589,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'ctl-rule') { state.control.rule = e.target.value; return renderView(); }
   if (e.target.id === 'ad-person' || e.target.id === 'ad-person2') { sharePerson(e.target.value); return renderView(); }
-  for (const key of ['person', 'month', 'date']) if (e.target.id === `slots-${key}`) { state.slots[key] = e.target.value; return renderView(); }
+  for (const key of ['person', 'month', 'min', 'week', 'from', 'to']) if (e.target.id === `slots-${key}`) { state.slots[key] = e.target.value; return renderView(); }
   if (e.target.id === 'zalo-month') { state.zalo.month = e.target.value; return renderView(); }
   if (e.target.dataset?.zf) { state.zalo.f = { ...state.zalo.f, [e.target.dataset.zf]: e.target.value }; return renderView(); }
   if (e.target.id === 'ad-type' || e.target.id === 'ad-type2') { state.addonD.type = e.target.value; return renderView(); }

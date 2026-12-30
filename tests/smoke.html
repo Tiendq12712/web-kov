@@ -833,8 +833,21 @@ await test('Khung giờ gọi: nhận ca theo cuộc đầu tiên, trống trong
   const host = document.createElement('div'), data = { calls: all, hotlineError: '' };
   host.innerHTML = String(sv.shiftsView(data, { person: 'all' }, { manager: false, code: '7', names: new Map() }));
   eq([host.querySelector('#slots-person'), host.querySelectorAll('.slots__row:not(.slots__row--head)').length], [null, 2], 'nhân sự: chỉ các ngày của mình');
+  eq(sh.shiftRows(all, { date: '2026-12-07', minGap: H(4) }).rows.find((r) => r.code === '7').idle, 0, 'lọc trống từ 4 giờ: hai quãng 3g40 không còn tính');
+  const st = sh.slotStats(all, { from: '2026-12-01', to: '2026-12-31', code: '7' }), slot = (h) => st.total.cells[h - 8];
+  eq([Math.round(slot(9) * 100), slot(12), st.rows.map((r) => r.key)], [98, null, [1, 2]], 'thống kê theo thứ: tính trên số giây trong ca (ngày dở chỉ góp 1 phút), giờ nghỉ trưa để trống');
   host.innerHTML = String(sv.shiftsView(data, { person: 'all', date: '2026-12-07' }, { manager: true, code: '', names: new Map() }));
   eq(host.querySelectorAll('.slots__row:not(.slots__row--head)').length, 2, 'quản lý: cả nhóm trong ngày');
+  host.innerHTML = String(sv.shiftsView(data, { person: 'all', date: '2026-12-07', calOpen: true }, { manager: true, code: '', names: new Map() }));
+  eq([[...host.querySelectorAll('[data-slots-day]:not([disabled])')].map((e) => e.textContent), host.querySelectorAll('[data-slots-day]').length, host.querySelector('[data-slots-day][aria-pressed="true"]').textContent], [['7', '8'], 31, '7'], 'lịch tháng: chỉ ngày có cuộc gọi bấm được');
+  eq(sv.callBlocks([{ s: 0, ring: 0, talk: 60 }, { s: 600, ring: 0, talk: 60 }, { s: 3600, ring: 0, talk: 30 }], 900).map((k) => [k.from, k.to, k.calls, k.talk]), [[0, 660, 2, 120], [3600, 3630, 1, 30]], 'khối gộp các cuộc cách nhau dưới mức trống');
+  const draw = (chart) => { const el = document.createElement('div'); el.innerHTML = String(sv.shiftsView(data, { person: 'all', date: '2026-12-07', chart }, { manager: true, code: '', names: new Map() })); return el; };
+  eq([draw().querySelectorAll('.slots__label b').length > 0, draw().querySelector('.slots__cell'), draw('cells').querySelectorAll('.slots__track--cells').length, draw('cells').querySelector('.slots__label')], [true, null, 2, null], 'chuyển được giữa khối gộp và ô 30 phút');
+  eq([...host.querySelectorAll('[data-slots-day][data-level]')].map((e) => e.dataset.slotsDay.slice(8)), ['07', '08'], 'ngày có cuộc gọi được tô màu theo mức trống');
+  eq([sh.weekOf('2026-12-13'), sh.weekOf('2026-12-14'), sh.shiftDate('2026-12-28', 6)], ['2026-12-07', '2026-12-14', '2027-01-03'], 'tuần từ thứ Hai, qua năm mới');
+  eq(sh.slotStats(all, { from: '2026-12-08', to: '2026-12-08' }).total.days, 1, 'khoảng ngày: chỉ tính ngày trong khoảng');
+  host.innerHTML = String(sv.shiftsView(data, { person: 'all', date: '2026-12-07', period: 'range', from: '2026-12-08', to: '2026-12-07' }, { manager: true, code: '', names: new Map() }));
+  eq([host.querySelector('#slots-from').value, host.querySelector('#slots-to').value], ['2026-12-07', '2026-12-08'], 'chọn ngược thì đảo lại');
 });
 
 await test('Gợi ý chia data: Booking, FnB lỗi chia riêng, phần còn lại san bằng theo tồn và level', async () => {

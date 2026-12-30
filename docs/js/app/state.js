@@ -29,7 +29,7 @@ export const state = {
   compare: { sel: null, key: '', data: null, loading: false, error: '', ak: 'acts' },   // so sánh hai tháng (quản lý)
   connect: { region: 'all', shortSec: 30, longSec: 180, view: 'month', rhythmPerson: 'all' },   // phân tích chất lượng call kết nối (dùng chung dữ liệu năng suất)
   calls: { data: null, loading: false, error: '' },
-  slots: { data: null, loading: false, error: '', person: 'all', month: '', date: '' },   // khung giờ gọi và giờ trống (3CX + hotline)
+  slots: { data: null, loading: false, error: '', person: 'all', month: '', date: '', min: 900, calOpen: false, calMonth: '', period: 'month', week: '', from: '', to: '', chart: 'blocks' },   // khung giờ gọi và giờ trống (3CX + hotline)
   segmentM: { data: null, loading: false, error: '' },   // chi tiết data của riêng tháng đang xem (SLA, Kiểm soát, Công việc)
   segment: { data: null, loading: false, error: '', key: '', month: 'all' },
   xfer: { month: 'all' },   // data chuyển Offline → Online (dùng chung dữ liệu chi tiết)

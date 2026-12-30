@@ -1364,3 +1364,45 @@ details.mm-multi--good summary { border-color: var(--good-fill); color: var(--go
 .slots__lunch { background: repeating-linear-gradient(45deg, #cbd5e1 0 3px, #f1f5f9 3px 7px); }
 .slots__track .slots__call, .slots__track .slots__hot { min-width: 2px; }
 .slots__idle { color: #dc2626; font-weight: 600; }
+.slots__top { margin: 0 0 8px; }
+.slots__stats td, .slots__stats th { padding-left: 6px; padding-right: 6px; }
+
+/* Lịch tháng chọn ngày */
+.slotcal { position: relative; }
+.slotcal__btn { cursor: pointer; text-align: left; }
+.slotcal__pop { position: absolute; top: 100%; left: 0; z-index: 30; width: 272px; margin-top: 4px; padding: 10px; border: 1px solid rgba(128, 128, 128, .3); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.slotcal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.slotcal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.slotcal__grid small { opacity: .6; }
+.slotcal__grid button, .slotcal__nav { height: 32px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.slotcal__nav { width: 32px; }
+.slotcal__grid button:hover:not(:disabled), .slotcal__nav:hover:not(:disabled) { background: rgba(128, 128, 128, .16); }
+.slotcal__grid button:disabled, .slotcal__nav:disabled { opacity: .3; cursor: default; }
+.slotcal__grid button[aria-pressed="true"] { background: #dc2626; color: #fff; font-weight: 600; }
+/* Màu ngày trên lịch theo mức trống */
+.slotcal [data-level="1"] { background: rgba(239, 68, 68, .1); }
+.slotcal [data-level="2"] { background: rgba(239, 68, 68, .26); }
+.slotcal [data-level="3"] { background: rgba(239, 68, 68, .45); }
+.slotcal [data-level="4"] { background: rgba(239, 68, 68, .68); }
+.slotcal__grid button[data-slots-day][aria-pressed="true"] { background: #1d4ed8; color: #fff; box-shadow: 0 0 0 2px currentColor inset; }
+.slotcal__key { display: flex; align-items: center; gap: 4px; margin: 8px 0 0; font-size: 12px; opacity: .8; }
+.slotcal__key i { width: 16px; height: 12px; border-radius: 3px; }
+/* Hai kiểu biểu đồ giờ gọi */
+.slots__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.slots__bar .legend { margin: 0; }
+.slots__track--blocks { height: 26px; background: none; }
+.slots__track--blocks u { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(128, 128, 128, .18); }
+.slots__track--blocks::before { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: rgba(128, 128, 128, .2); }
+.slots__track--blocks .slots__call { top: 5px; bottom: 5px; border-radius: 8px; min-width: 4px; }
+.slots__track--blocks .slots__hot { top: 8px; bottom: 8px; border-radius: 3px; min-width: 3px; }
+.slots__track--blocks .slots__lunch { opacity: .6; }
+.slots__label { position: absolute; top: 4px; height: 18px; display: flex; justify-content: center; overflow: hidden; }
+.slots__label b { padding: 0 7px; border-radius: 9px; background: #fde2e2; color: #b91c1c; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.slots__track--cells { background: none; }
+.slots__track--cells i { box-sizing: border-box; border: solid transparent; border-width: 0 1px; border-radius: 5px; background-clip: padding-box; }
+.slots__track--cells .slots__cell { background-color: rgba(128, 128, 128, .1); }
+.slots__track--cells .slots__gap { background-color: rgba(239, 68, 68, .28); }
+.slots__track--cells .slots__cell--1 { background-color: rgba(37, 99, 235, .3); }
+.slots__track--cells .slots__cell--2 { background-color: rgba(37, 99, 235, .52); }
+.slots__track--cells .slots__cell--3 { background-color: rgba(37, 99, 235, .74); }
+.slots__track--cells .slots__cell--4 { background-color: #2563eb; }
