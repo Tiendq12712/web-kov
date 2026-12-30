@@ -1406,3 +1406,14 @@ details.mm-multi--good summary { border-color: var(--good-fill); color: var(--go
 .slots__track--cells .slots__cell--2 { background-color: rgba(37, 99, 235, .52); }
 .slots__track--cells .slots__cell--3 { background-color: rgba(37, 99, 235, .74); }
 .slots__track--cells .slots__cell--4 { background-color: #2563eb; }
+/* Nhãn "Mới" trên menu */
+.tag-new { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 9px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; vertical-align: middle; }
+.tag-new { animation: tag-new-pulse 1.6s ease-in-out infinite; }
+@keyframes tag-new-pulse { 50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, .25); transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .tag-new { animation: none; } }
+.whatsnew .tag-new { animation: none; margin: 0 8px 0 0; }
+.news-table input:not([type="checkbox"]):not([type="date"]) { width: 100%; min-width: 220px; }
+.tab--group.has-new, .bottom-nav__item.has-new, .tab--sub.has-new { position: relative; }
+.tab--group.has-new::after, .bottom-nav__item.has-new::after { content: ''; position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; }
+:root[data-nav="mini"] .tab .tag-new { display: none; }
+:root[data-nav="mini"] .tab--sub.has-new::after { content: ''; position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; }

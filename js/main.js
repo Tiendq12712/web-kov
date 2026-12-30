@@ -31,6 +31,7 @@ import { reportView, reportRowsView, reportDetailView } from './views/report.js'
 import { connectView } from './views/connect.js';
 import { connectCallsView } from './views/connectCalls.js';
 import { shiftsView } from './views/shifts.js';
+import { isNew, isFresh, markSeen, tagOf, loadTags } from './newTags.js';
 import { mergeCalls } from './shifts.js';
 import { segmentView } from './views/segment.js';
 import { addonView } from './views/addons.js';
@@ -84,12 +85,14 @@ function renderTabs() {
   const attrs = (n) => (n.items ? html`data-nav-group="${n.id}" aria-haspopup="menu" aria-expanded="false"` : html`data-tab="${n.id}"`);
   const cur = (n) => (active(n) ? html`aria-current="page"` : '');
   const gray = (n) => (n.paused ? 'is-paused' : '');
+  const dot = (n) => ((n.items ? n.items.some((i) => isFresh(i.id)) : isFresh(n.id)) ? 'has-new' : '');   // nhóm có mục mới thì nút nhóm có chấm
+  const tag = (id) => (isFresh(id) ? html`<span class="tag-new">Mới</span>` : '');
   mount(els.tabs, html`${navModel.map((n) => html`
-    <button class="tab ${n.items ? 'tab--group' : ''} ${gray(n)}" type="button" title="${label(n)}" ${attrs(n)} ${cur(n)}>${tabIcon(n.icon ?? n.id)}<span class="tab__label">${label(n)}</span>${n.items ? html`<span class="tab__caret" aria-hidden="true">▾</span>` : ''}</button>${n.items ? html`
+    <button class="tab ${n.items ? 'tab--group' : ''} ${gray(n)} ${dot(n)}" type="button" title="${label(n)}" ${attrs(n)} ${cur(n)}>${tabIcon(n.icon ?? n.id)}<span class="tab__label">${label(n)}</span>${n.items ? '' : tag(n.id)}${n.items ? html`<span class="tab__caret" aria-hidden="true">▾</span>` : ''}</button>${n.items ? html`
     <div class="tab-sub" role="group" aria-label="${n.name}"><p class="tab-title" aria-hidden="true">${n.name}</p>${n.items.map((i) => html`
-      <button class="tab tab--sub ${gray(i)}" type="button" title="${i.locked ? `${i.name} (đang điều chỉnh lại)` : i.name}" ${i.locked ? 'disabled' : ''} data-tab="${i.id}" ${i.id === state.tab ? html`aria-current="page"` : ''}>${tabIcon(i.id)}<span class="tab__label">${i.name}</span></button>`)}</div>` : ''}`)}`);
+      <button class="tab tab--sub ${gray(i)} ${dot(i)}" type="button" title="${i.locked ? `${i.name} (đang điều chỉnh lại)` : i.name}" ${i.locked ? 'disabled' : ''} data-tab="${i.id}" ${i.id === state.tab ? html`aria-current="page"` : ''}>${tabIcon(i.id)}<span class="tab__label">${i.name}</span>${tag(i.id)}</button>`)}</div>` : ''}`)}`);
   mount(els.bottomNav, html`${navModel.map((n) => html`
-    <button class="bottom-nav__item ${gray(n)}" type="button" ${attrs(n)} ${cur(n)}>
+    <button class="bottom-nav__item ${gray(n)} ${dot(n)}" type="button" ${attrs(n)} ${cur(n)}>
       <span class="bottom-nav__icon">${tabIcon(n.icon ?? n.id)}</span><span>${n.items ? (n.items.find((i) => i.id === state.tab)?.short ?? n.short) : n.short}</span>
     </button>`)}`);
 }
@@ -129,7 +132,7 @@ function openNavMenu(btn) {
   closeMenus();
   if (was) return;
   const g = navModel.find((n) => n.id === btn.dataset.navGroup);
-  popmenu.innerHTML = html`${g.items.map((i) => html`<button class="menu__item menu__item--rich ${i.paused ? 'is-paused' : ''}" type="button" role="menuitem" ${i.locked ? 'disabled' : ''} data-tab="${i.id}" ${i.id === state.tab ? html`aria-current="page"` : ''}><span class="menu__icon">${tabIcon(i.id)}</span><span class="menu__text"><strong>${i.name}</strong>${i.desc ? html`<small>${i.desc}</small>` : ''}</span></button>`)}`.toString();
+  popmenu.innerHTML = html`${g.items.map((i) => html`<button class="menu__item menu__item--rich ${i.paused ? 'is-paused' : ''}" type="button" role="menuitem" ${i.locked ? 'disabled' : ''} data-tab="${i.id}" ${i.id === state.tab ? html`aria-current="page"` : ''}><span class="menu__icon">${tabIcon(i.id)}</span><span class="menu__text"><strong>${i.name}${isFresh(i.id) ? html` <span class="tag-new">Mới</span>` : ''}</strong>${i.desc ? html`<small>${i.desc}</small>` : ''}</span></button>`)}`.toString();
   popmenu.hidden = false;
   placeMenu(popmenu, btn);
   btn.setAttribute('aria-expanded', 'true');
@@ -328,8 +331,11 @@ function renderView() {
   if (isLocked(state.tab)) state.tab = 'overview';   // mở bằng đường dẫn hay tab nhớ lần trước cũng không vào được mục đang điều chỉnh lại
   const page = currentPage();
   const monthly = isMonthly(state.tab);
-  mount(els.view, html`${monthly ? monthBar() : ''}${page.view}`);
+  const news = isNew(state.tab) ? tagOf(state.tab).note : '';
+  mount(els.view, html`${monthly ? monthBar() : ''}${news ? html`<p class="notice whatsnew"><span class="tag-new">Mới</span> ${news}</p>` : ''}${page.view}`);
+  markSeen(state.tab);   // đã mở mục này thì nhãn trên menu mất với người đang xem
   renderTabs();
+  ensureTags();
   lockPaused(els.view);
   applyTableSorts(els.view);
   renderCoach();
@@ -337,6 +343,14 @@ function renderView() {
   applyTitle();
   writeHash();
   playIntro(els.view, introKey());
+}
+
+/** Đọc danh sách nhãn "Mới" một lần mỗi phiên; đọc không được thì dùng nhãn ban đầu trong cấu hình. */
+let tagsAsked = false;
+function ensureTags() {
+  if (tagsAsked || !state.me) return;
+  tagsAsked = true;
+  loadTags().then((list) => { if (list.length) renderView(); }).catch(() => {});
 }
 
 /** Chạy lại hiệu ứng mở trang (giao diện Nổi khối): sau màn hình chờ hoặc thẻ chào mừng. */
@@ -782,6 +796,7 @@ function preloadPbi() {
 const settings = createSettings({
   getMe: () => state.me,
   getMonths: () => monthList,
+  getMenuItems: () => (state.data ? buildNav(monthList).flatMap((n) => n.items ?? [n]).map(({ id, name }) => ({ id, name })) : []),
   rerender: ({ keep = false } = {}) => { if (state.tab === 'settings' || !state.data) (keep ? withKeptInputs(renderView) : renderView()); },
   onAuthExpired: (message) => authLost(message),
   onLinksChanged: refreshMonths,

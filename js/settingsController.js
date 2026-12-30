@@ -1,4 +1,5 @@
-import { logAction, loadAudit } from './audit.js';
+import { logAction, loadAudit, stampNow } from './audit.js';
+import { loadTags, saveTags, tagOf, isNew } from './newTags.js';
 import { loadVisits, visitsEnabled } from './visits.js';
 import { hasVisits, visitsSheet } from './data.js';
 import { CONFIG } from './config.js';
@@ -22,12 +23,13 @@ const byId = (id) => document.getElementById(id);
  * Trang Thiết lập (Tài khoản, Cấu hình link, Đồng bộ CRM): trạng thái, thao tác và sự kiện.
  * `getMe()` trả về { email, role }; các callback giúp ứng dụng chính phản ứng khi dữ liệu đổi.
  */
-export function createSettings({ getMe, getMonths, rerender, onAuthExpired, onLinksChanged, onSynced, onHistory }) {
+export function createSettings({ getMe, getMonths, getMenuItems = () => [], rerender, onAuthExpired, onLinksChanged, onSynced, onHistory }) {
   const initial = () => ({
     section: 'accounts', accounts: [], links: [], tasks: [], status: null, serverError: '',
     access: { loading: false, error: '', result: null },
     audit: { rows: [], loaded: false, loading: false, error: '', action: 'all', who: 'all', q: '' },
     visits: { rows: [], loaded: false, loading: false, error: '', enabled: false, writing: visitsEnabled(), who: 'all' },
+    news: { items: [], saved: false },
     alert: null, job: null, editing: null, error: '', busy: false, loaded: false, loading: false, me: null, months: [],
     call: { gsheet_url: '', tab_name: '', agents: '', cuser: '', date_mode: 'month_to_yesterday', date_from: '', date_to: '' },
     atc: { ids: '', reason: 'khu vực không có SC', results: [], dry: true, checkedKey: '' },
@@ -132,7 +134,7 @@ export function createSettings({ getMe, getMonths, rerender, onAuthExpired, onLi
   /* ---------- Tải dữ liệu ---------- */
   async function loadAll() {
     ui.loading = true;
-    const results = await Promise.allSettled([loadAccounts(), loadLinks(), loadTasks(), refreshStatus(), loadCallConfig()]);
+    const results = await Promise.allSettled([loadAccounts(), loadLinks(), loadTasks(), refreshStatus(), loadCallConfig(), loadTags()]);
     const [accounts, links, tasks, , call] = results;
     if (call.status === 'fulfilled') ui.call = call.value;
     if (accounts.status === 'fulfilled') ui.accounts = accounts.value;
@@ -410,10 +412,26 @@ export function createSettings({ getMe, getMonths, rerender, onAuthExpired, onLi
     if (button) ACTIONS[button.dataset.act]?.(button.dataset.key);
   });
 
+  /* ---------- Nhãn "Mới" ---------- */
+  function saveNews(form) {
+    if (ui.me?.role !== 'admin') return fail('Chỉ Admin được gắn nhãn "Mới".');
+    const today = stampNow().slice(0, 10), field = (name) => form.elements[name];
+    const list = getMenuItems().map(({ id, name }) => {
+      const on = field(`on:${id}`)?.checked, picked = field(`date:${id}`)?.value;
+      return { id, name, date: on ? picked || today : '', note: field(`note:${id}`)?.value.trim().slice(0, 300) ?? '' };
+    });
+    return run(async () => {
+      await saveTags(list);
+      ui.news.saved = true;
+      note('Cập nhật nhãn Mới', 'Menu', list.filter((t) => t.date).map((t) => `${t.name} (${t.date})`).join(', ') || 'tắt hết');
+    });
+  }
+
   document.addEventListener('submit', (e) => {
     const form = e.target.closest('[data-sform]');
     if (!form) return;
     e.preventDefault();
+    if (form.dataset.sform === 'newtags') return saveNews(form);
     FORMS[form.dataset.sform]?.(form);
   });
 
@@ -436,6 +454,7 @@ export function createSettings({ getMe, getMonths, rerender, onAuthExpired, onLi
     view() {
       ui.me = getMe();
       ui.months = getMonths();
+      ui.news.items = getMenuItems().map((item) => ({ ...item, date: isNew(item.id) ? tagOf(item.id).date : '', note: tagOf(item.id)?.note ?? '' }));
       if (!ui.loaded && !ui.loading) {
         loadAll();
         return html`<p class="muted" role="status">Đang tải thiết lập…</p>`;

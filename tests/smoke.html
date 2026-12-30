@@ -850,6 +850,24 @@ await test('Khung giờ gọi: nhận ca theo cuộc đầu tiên, trống trong
   eq([host.querySelector('#slots-from').value, host.querySelector('#slots-to').value], ['2026-12-07', '2026-12-08'], 'chọn ngược thì đảo lại');
 });
 
+await test('Nhãn "Mới": 7 ngày, Sheet thay cấu hình, đã mở thì ẩn, ngày mới thì hiện lại', async () => {
+  const nt = await import(`${root}js/newTags.js`), { CONFIG } = await import(`${root}js/config.js`);
+  const saved = CONFIG.newTabs, at = (d) => new Date(2026, 11, d, 23);
+  CONFIG.newTabs = { slots: { date: '2026-12-30', note: 'x' } };
+  localStorage.removeItem('kpi.newSeen');
+  eq([29, 30, 36, 37].map((d) => nt.isNew('slots', at(d))), [false, true, true, false], 'từ ngày cập nhật đến hết ngày thứ 7, qua năm mới');
+  eq(nt.isNew('sla', at(30)), false, 'mục không duyệt thì không gắn');
+  nt.markSeen('slots', at(30));
+  eq([nt.isFresh('slots', at(31)), nt.isNew('slots', at(31))], [false, true], 'đã mở thì hết nhãn trên menu, ghi chú vẫn còn');
+  nt.applyRows([['slots', '2026-12-31', 'mới nữa'], ['sla', '2026-12-31', '']]);
+  eq([nt.isFresh('slots', at(31)), nt.isFresh('sla', at(31)), nt.tagOf('slots').note], [true, true, 'mới nữa'], 'Sheet thay cấu hình; ngày mới thì hiện lại');
+  nt.applyRows([['slots', '', '']]);
+  eq(nt.isNew('slots', at(31)), false, 'ngày trống = đã tắt, không quay về nhãn ban đầu');
+  nt.applyRows([]);
+  localStorage.removeItem('kpi.newSeen');
+  CONFIG.newTabs = saved;
+});
+
 await test('Gợi ý chia data: Booking, FnB lỗi chia riêng, phần còn lại san bằng theo tồn và level', async () => {
   const dv = await import(`${root}js/divide.js`), wk = await import(`${root}js/work.js`);
   const P = (code, level, region, backlog, x = {}) => ({ code, name: code, level, region, backlog, off: false, booking: false, fnb: false, ...x });

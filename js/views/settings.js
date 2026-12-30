@@ -7,7 +7,7 @@ import { ROLES, GENDERS, canManage } from '../directory.js';
 import { monthLabel } from '../format.js';
 import { DATE_MODES, modeOf, resolveRange } from '../crm.js';
 
-const SECTIONS = [['accounts', 'Tài khoản'], ['links', 'Cấu hình'], ['crm', 'Đồng bộ CRM'], ['call', 'Xuất Call'], ['atc', 'Hủy ATC'], ['assign', 'Chuyển người xử lý'], ['lookup', 'Tra Retailer ID'], ['audit', 'Nhật ký'], ['visits', 'Truy cập']];
+const SECTIONS = [['accounts', 'Tài khoản'], ['links', 'Cấu hình'], ['crm', 'Đồng bộ CRM'], ['call', 'Xuất Call'], ['atc', 'Hủy ATC'], ['assign', 'Chuyển người xử lý'], ['lookup', 'Tra Retailer ID'], ['audit', 'Nhật ký'], ['visits', 'Truy cập'], ['news', 'Nhãn mới']];
 const SERVER_COMMAND = '~/Downloads/Tool_KiotViet_CRM_MacOS/venv/bin/python3 server.py 8080';
 const short = (text, n = 40) => (text.length > n ? `${text.slice(0, n)}…` : text);
 const ROLE_TONE = { admin: 'good', manager: 'warn', member: 'neutral' };
@@ -401,7 +401,7 @@ const lookupSection = (ui) => html`${serverCard(ui.status, ui.serverError)}${coo
 const atcSection = (ui) => html`${serverCard(ui.status, ui.serverError)}${cookieCard(ui.status, { ...CRM_COOKIE, isSet: ui.status?.cookieSet, at: ui.status?.cookieAt })}${atcCard(ui)}`;
 
 /** Chỉ Admin được vào Cấu hình, Đồng bộ CRM và Xuất Call; Quản trị chỉ thấy Tài khoản. */
-export const ADMIN_ONLY = ['links', 'crm', 'call', 'atc', 'assign', 'lookup', 'audit', 'visits'];
+export const ADMIN_ONLY = ['links', 'crm', 'call', 'atc', 'assign', 'lookup', 'audit', 'visits', 'news'];
 
 /* ---------- Nhật ký thao tác (Admin) ---------- */
 const ACTION_TONE = (a) => (/^Xóa|^Tắt|^Hủy/.test(a) ? 'bad' : /^Chuyển/.test(a) ? 'warn' : /^Thêm|^Bật|^Chạy|^Đồng bộ|^Xuất/.test(a) ? 'good' : /cookie/i.test(a) ? 'warn' : 'neutral');
@@ -463,7 +463,27 @@ const visitsSection = (ui) => {
       <p class="muted">${stats.inactive.map((a) => a.name || a.email).join(' · ')}</p>` : ''}`;
 };
 
-const BODY = { accounts: accountsSection, links: linksSection, crm: crmSection, call: callSection, atc: atcSection, assign: assignSection, lookup: lookupSection, audit: auditSection, visits: visitsSection };
+/* ---------- Nhãn "Mới" ---------- */
+const newsSection = (ui) => html`
+  <section class="card">
+    <div class="card__head"><h3 class="card__title">Gắn nhãn "Mới" trên menu</h3></div>
+    <p class="muted">Tích mục muốn gắn rồi bấm Lưu. Nhãn hiện 7 ngày tính từ ngày ghi (để trống = hôm nay); người đã mở mục đó thì không thấy nữa. Đổi sang ngày mới để nhắc lại mọi người. Dòng "có gì mới" hiện ở đầu trang của mục.</p>
+    ${notice(ui)}
+    ${ui.news.saved ? html`<p class="notice notice--good" role="status">Đã lưu. Người khác thấy thay đổi khi mở lại web.</p>` : ''}
+    <form data-sform="newtags">
+      <div class="table-wrap"><table class="news-table">
+        <thead><tr><th>Gắn</th><th>Mục</th><th>Ngày cập nhật</th><th>Có gì mới</th></tr></thead>
+        <tbody>${ui.news.items.map((t) => html`<tr class="static">
+          <td><input type="checkbox" name="on:${t.id}" ${t.date ? 'checked' : ''} aria-label="Gắn nhãn Mới cho ${t.name}"></td>
+          <td><strong>${t.name}</strong></td>
+          <td><input type="date" class="select" name="date:${t.id}" value="${t.date}" aria-label="Ngày cập nhật ${t.name}"></td>
+          <td><input name="note:${t.id}" maxlength="300" value="${t.note}" placeholder="Tóm tắt một dòng (không bắt buộc)" aria-label="Có gì mới ở ${t.name}"></td></tr>`)}</tbody>
+      </table></div>
+      <p><button class="btn" type="submit" ${ui.busy ? 'disabled' : ''}>Lưu</button></p>
+    </form>
+  </section>`;
+
+const BODY = { news: newsSection, accounts: accountsSection, links: linksSection, crm: crmSection, call: callSection, atc: atcSection, assign: assignSection, lookup: lookupSection, audit: auditSection, visits: visitsSection };
 
 export const settingsView = (ui) => html`
   <div class="toolbar">
