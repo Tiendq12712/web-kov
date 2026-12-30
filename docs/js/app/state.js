@@ -29,6 +29,7 @@ export const state = {
   compare: { sel: null, key: '', data: null, loading: false, error: '', ak: 'acts' },   // so sánh hai tháng (quản lý)
   connect: { region: 'all', shortSec: 30, longSec: 180, view: 'month', rhythmPerson: 'all' },   // phân tích chất lượng call kết nối (dùng chung dữ liệu năng suất)
   calls: { data: null, loading: false, error: '' },
+  slots: { data: null, loading: false, error: '', person: 'all', month: '', date: '' },   // khung giờ gọi và giờ trống (3CX + hotline)
   segmentM: { data: null, loading: false, error: '' },   // chi tiết data của riêng tháng đang xem (SLA, Kiểm soát, Công việc)
   segment: { data: null, loading: false, error: '', key: '', month: 'all' },
   xfer: { month: 'all' },   // data chuyển Offline → Online (dùng chung dữ liệu chi tiết)
@@ -48,7 +49,7 @@ export const state = {
   me: null,                  // { email, role } — role: admin | manager | member
 };
 
-const USER_SLICES = ['report', 'cinfo', 'trend', 'compare', 'calls', 'segmentM', 'segment', 'callctl', 'addons', 'hr', 'library'];
+const USER_SLICES = ['report', 'cinfo', 'trend', 'compare', 'calls', 'slots', 'segmentM', 'segment', 'callctl', 'addons', 'hr', 'library'];
 /** Xóa mọi dữ liệu đã tải theo người dùng (khi về màn hình đăng nhập): tài khoản đăng nhập sau không được thấy dữ liệu của người trước. */
 export function resetUserData() {
   for (const key of USER_SLICES) Object.assign(state[key], { data: null, loading: false, error: '' });

@@ -817,6 +817,26 @@ await test('Ngày công: talktime ngày không chấm công vẫn được tính
   eq(String(tv.hotlineBlock(parsed.calls, { ...box.dataset, month: '2026-10' })), '', 'tháng chưa có hotline thì ẩn');
 });
 
+await test('Khung giờ gọi: nhận ca theo cuộc đầu tiên, trống trong ca đã trừ nghỉ trưa, nhân sự chỉ thấy của mình', async () => {
+  const sh = await import(`${root}js/shifts.js`), sv = await import(`${root}js/views/shifts.js`), zl = await import(`${root}js/zalo.js`);
+  const H = (h, m = 0) => h * 3600 + m * 60;
+  eq([H(7, 50), H(8, 29), H(8, 30), H(8, 59), H(9), H(14)].map((s) => sh.shiftOf(s).label[0]), ['8', '8', '8', '8', '9', '9'], 'ca theo cuộc đầu');
+  eq([sh.shiftOf(H(8, 29)).start, sh.shiftOf(H(8, 59)).start, sh.shiftOf(H(9)).start], [H(8), H(8, 30), H(9)], 'ba mốc bắt đầu');
+  const call = (s, talk, code = '7', day = 7) => ({ code, name: 'An Van', ym: '2026-12', day, t: s, ring: 0, talk });
+  const all = sh.mergeCalls([call(H(8), 600), call(H(11, 50), 600), call(H(13, 30), 600), call(H(17, 20), 600), call(H(9), 60, '8'), call(H(9), 60, '7', 8)]);
+  const day = sh.shiftRows(all, { date: '2026-12-07' }).rows.find((r) => r.code === '7');
+  eq(day.gaps.map((g) => [g.from, g.to, g.net]), [[H(8, 10), H(11, 50), H(3, 40)], [H(13, 40), H(17, 20), H(3, 40)]], 'quãng 12:00–13:30 không tính là trống');
+  eq(sh.shiftRows(all, { date: '2026-12-08' }).rows[0].idle, 0, 'ngày mới nhất còn dở: không tính trống sau giờ có số liệu');
+  eq(sh.dayStats([{ s: H(9), ring: 0, talk: 60 }], '2026-12-06').shift, null, 'Chủ nhật không có ca');
+  const hot = zl.parseHotline([[['Ngày gọi', 'Giờ gọi', 'Thời gian đàm thoại', 'Nhân sự'], ['7/12/2026', '10:05', '0:05:00', 'CS (7)']]]);
+  eq([hot.calls[0].t, sh.mergeCalls([], hot.calls)[0].date], [H(10, 5), '2026-12-07'], 'hotline có giờ gọi');
+  const host = document.createElement('div'), data = { calls: all, hotlineError: '' };
+  host.innerHTML = String(sv.shiftsView(data, { person: 'all' }, { manager: false, code: '7', names: new Map() }));
+  eq([host.querySelector('#slots-person'), host.querySelectorAll('.slots__row:not(.slots__row--head)').length], [null, 2], 'nhân sự: chỉ các ngày của mình');
+  host.innerHTML = String(sv.shiftsView(data, { person: 'all', date: '2026-12-07' }, { manager: true, code: '', names: new Map() }));
+  eq(host.querySelectorAll('.slots__row:not(.slots__row--head)').length, 2, 'quản lý: cả nhóm trong ngày');
+});
+
 await test('Gợi ý chia data: Booking, FnB lỗi chia riêng, phần còn lại san bằng theo tồn và level', async () => {
   const dv = await import(`${root}js/divide.js`), wk = await import(`${root}js/work.js`);
   const P = (code, level, region, backlog, x = {}) => ({ code, name: code, level, region, backlog, off: false, booking: false, fnb: false, ...x });

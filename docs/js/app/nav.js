@@ -15,6 +15,7 @@ export const ICONS = {
   connect: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
   hr: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 1 0 0-6M18 14.5c2.2.6 3.5 2.4 3.5 5.5"/>',
+  slots: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 9v6M11 9v6M17 9v6"/>',
   report: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
   zalo: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8l-8 4h8"/>',
   cinfo: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/>',
@@ -47,6 +48,7 @@ export function buildNav(monthList) {
   if (hasDetail()) reports.push(item('control', 'Kiểm soát', 'Kiểm soát', 'Data điền đúng quy trình, SLA và mức trừ'));
   if (hasDetail()) reports.push(item('addondetail', 'Chi tiết Add-on', 'Add-on', 'Thống kê toàn bộ add-on theo loại, team và nhân sự'));
   if (hasZalo() && hasDetail()) reports.push(item('zalo', 'Zalo & Hotline', 'Zalo', 'Kết nối Zalo với khách và kết quả impact'));
+  if (hasCalls()) reports.push(item('slots', 'Khung giờ gọi', 'Giờ gọi', 'Giờ có cuộc gọi và giờ trống theo ca'));
   if (hasAddons()) reports.push(item('addon', 'Add-on', 'Add-on', 'Add-on đã chọn và được ghi nhận'));
   if (hasReport(state.month)) reports.push(item('report', 'Năng suất', 'Năng suất', 'Cuộc gọi, talktime, ngày công'));
   const analysis = [];

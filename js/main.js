@@ -30,6 +30,8 @@ import { workView, workRowsView, divideOutView } from './views/work.js';
 import { reportView, reportRowsView, reportDetailView } from './views/report.js';
 import { connectView } from './views/connect.js';
 import { connectCallsView } from './views/connectCalls.js';
+import { shiftsView } from './views/shifts.js';
+import { mergeCalls } from './shifts.js';
 import { segmentView } from './views/segment.js';
 import { addonView } from './views/addons.js';
 import { addonDetailView } from './views/addonDetail.js';
@@ -240,6 +242,12 @@ function overviewTasks() {
   return tasksMemo.value;
 }
 
+/** Cuộc gọi 3CX và hotline cho trang Khung giờ gọi; hotline lỗi (trừ hết phiên) thì vẫn vẽ phần 3CX. */
+const loadSlots = () => Promise.all([
+  loadCalls(),
+  hasZalo() ? loadZalo().catch((err) => { if (err.code === 'auth') throw err; return { error: err.message }; }) : null,
+]).then(([calls, zalo]) => ({ calls: mergeCalls(calls.calls, zalo?.hotline?.calls), hotlineError: zalo?.error ?? '' }));
+
 /** Trang đang mở -> { view, title }. */
 function currentPage() {
   const t = team();
@@ -266,6 +274,7 @@ function currentPage() {
       : lazyTab(state.report, 'connect', loadReport, (data) => connectView(data, state.connect, kpiNames()));
     return { view, title: 'Chất lượng kết nối' };
   }
+  if (state.tab === 'slots' && hasCalls()) return { view: lazyTab(state.slots, 'slots', loadSlots, (d) => shiftsView(d, state.slots, { manager: state.me.role !== 'member', code: myCode(), names: kpiNames() })), title: 'Khung giờ gọi' };
   if (state.tab === 'hr' && hasHr()) return { view: lazyTab(state.hr, 'hr', loadHr, (d) => hrView(d, state.hr, { manager: state.me.role !== 'member', code: myCode() })), title: 'Phép năm' };
   if (state.tab === 'library' && hasLibrary()) return { view: lazyTab(state.library, 'library', loadLibrary, (d) => libraryView(d, state.library)), title: 'Thư viện' };
   if (state.tab === 'compare' && state.me.role !== 'member' && monthList.length > 1) return { view: renderCompare(), title: 'So sánh tháng' };
@@ -358,7 +367,7 @@ async function setMonth(ym, { boot = false } = {}) {
   Object.assign(state.report, { data: report, error: '', query: '' });
   Object.assign(state.segmentM, { data: null, error: '', loading: false });   // chi tiết data theo tháng: tải lại cho tháng mới
   state.work.query = '';
-  const validTab = (state.tab === 'me' && findMember(state.me.email, state.data.teams, state.me.name, state.me.code)) || (state.tab === 'work' && state.data.work) || (state.tab === 'settings' && canSettings()) || (state.tab === 'sla' && state.data.work?.backlogAll) || (state.tab === 'cinfo' && hasPbi()) || (state.tab === 'library' && hasLibrary()) || (state.tab === 'hr' && hasHr()) || (state.tab === 'trend' && state.me.role !== 'member') || (state.tab === 'compare' && state.me.role !== 'member' && monthList.length > 1) || (state.tab === 'report' && hasReport(ym)) || (state.tab === 'connect' && state.me.role !== 'member' && (hasCalls() || hasReport(ym))) || (state.tab === 'segment' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'addon' && hasAddons()) || (state.tab === 'zalo' && hasZalo() && hasDetail()) || (state.tab === 'addondetail' && hasDetail()) || (state.tab === 'control' && hasDetail()) || (state.tab === 'callctl' && hasScores()) || (state.tab === 'listen' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'jobs' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'xfer' && state.me.role !== 'member' && hasDetail()) || team();
+  const validTab = (state.tab === 'me' && findMember(state.me.email, state.data.teams, state.me.name, state.me.code)) || (state.tab === 'work' && state.data.work) || (state.tab === 'settings' && canSettings()) || (state.tab === 'sla' && state.data.work?.backlogAll) || (state.tab === 'cinfo' && hasPbi()) || (state.tab === 'library' && hasLibrary()) || (state.tab === 'hr' && hasHr()) || (state.tab === 'trend' && state.me.role !== 'member') || (state.tab === 'compare' && state.me.role !== 'member' && monthList.length > 1) || (state.tab === 'report' && hasReport(ym)) || (state.tab === 'connect' && state.me.role !== 'member' && (hasCalls() || hasReport(ym))) || (state.tab === 'segment' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'addon' && hasAddons()) || (state.tab === 'slots' && hasCalls()) || (state.tab === 'zalo' && hasZalo() && hasDetail()) || (state.tab === 'addondetail' && hasDetail()) || (state.tab === 'control' && hasDetail()) || (state.tab === 'callctl' && hasScores()) || (state.tab === 'listen' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'jobs' && state.me.role !== 'member' && hasDetail()) || (state.tab === 'xfer' && state.me.role !== 'member' && hasDetail()) || team();
   if (state.tab !== 'overview' && !validTab) state.tab = 'overview';
   renderView();
 }
@@ -574,6 +583,7 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'ctl-rule') { state.control.rule = e.target.value; return renderView(); }
   if (e.target.id === 'ad-person' || e.target.id === 'ad-person2') { sharePerson(e.target.value); return renderView(); }
+  for (const key of ['person', 'month', 'date']) if (e.target.id === `slots-${key}`) { state.slots[key] = e.target.value; return renderView(); }
   if (e.target.id === 'zalo-month') { state.zalo.month = e.target.value; return renderView(); }
   if (e.target.dataset?.zf) { state.zalo.f = { ...state.zalo.f, [e.target.dataset.zf]: e.target.value }; return renderView(); }
   if (e.target.id === 'ad-type' || e.target.id === 'ad-type2') { state.addonD.type = e.target.value; return renderView(); }
@@ -772,7 +782,7 @@ const settings = createSettings({
   onHistory: saveHistory,
   onSynced: async () => {
     clearCache();
-    for (const slice of [state.segment, state.segmentM, state.callctl, state.zalo]) Object.assign(slice, { data: null, error: '', loading: false });   // đồng bộ xong thì dữ liệu chi tiết cũ không còn đúng
+    for (const slice of [state.segment, state.segmentM, state.callctl, state.zalo, state.slots]) Object.assign(slice, { data: null, error: '', loading: false });   // đồng bộ xong thì dữ liệu chi tiết cũ không còn đúng
     state.data = await loadMonth(state.month);
   },
 });
@@ -987,6 +997,7 @@ async function refreshSession({ interactive = false, notify = false } = {}) {
     Object.assign(state.library, { data: null, error: '' });
     Object.assign(state.hr, { data: null, error: '' });
     Object.assign(state.calls, { data: null, error: '' });
+    Object.assign(state.slots, { data: null, error: '' });
     Object.assign(state.segment, { data: null, error: '' });
     Object.assign(state.segmentM, { data: null, error: '', loading: false });
     Object.assign(state.callctl, { data: null, error: '' });

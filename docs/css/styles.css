@@ -1345,3 +1345,22 @@ details.mm-multi--good summary { border-color: var(--good-fill); color: var(--go
 .ak-table tr.ak-total td { border-top: 2px solid color-mix(in srgb, var(--muted, #888) 35%, transparent); }
 .ak-table th { min-width: 96px; }
 .ak-views { margin: 0 0 10px; }
+
+/* Khung giờ gọi: mỗi hàng một thanh thời gian trong ngày */
+.slots__scroll { overflow-x: auto; }
+.slots__grid { min-width: 760px; }
+.slots__row { display: grid; grid-template-columns: 190px 1fr 44px 44px 68px 56px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(128, 128, 128, .18); }
+.slots__row > .num { text-align: right; }
+.slots__row--head { font-size: 12px; opacity: .7; }
+.slots__row--head > span:nth-child(n+3) { text-align: right; }
+.slots__who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slots__axis { position: relative; height: 16px; }
+.slots__axis span { position: absolute; transform: translateX(-50%); }
+.slots__track { position: relative; height: 22px; border-radius: 4px; background: rgba(128, 128, 128, .12); overflow: hidden; }
+.slots__track i { position: absolute; top: 0; bottom: 0; }
+.slots__call { background: #2563eb; }
+.slots__hot { background: #f59e0b; }
+.slots__gap { background: rgba(239, 68, 68, .28); }
+.slots__lunch { background: repeating-linear-gradient(45deg, #cbd5e1 0 3px, #f1f5f9 3px 7px); }
+.slots__track .slots__call, .slots__track .slots__hot { min-width: 2px; }
+.slots__idle { color: #dc2626; font-weight: 600; }
